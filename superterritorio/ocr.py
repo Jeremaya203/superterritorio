@@ -1,0 +1,149 @@
+"""Lectura de texto con OCR pequeño, local y sin conexión.
+
+Motor por defecto: PP-OCRv5 (detector móvil + reconocedor latino, ~2M de
+parámetros en el reconocedor, Apache-2.0) a través de RapidOCR y ONNX Runtime.
+Alternativa: Tesseract (si está instalado), para comparar.
+
+Las imágenes grandes se leen por mosaicos solapados: el detector reduce la
+imagen a un lado máximo fijo, y en una hoja escaneada eso volvería ilegibles
+las etiquetas pequeñas del margen.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import shutil
+import subprocess
+import tempfile
+from functools import lru_cache
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+from PIL import Image
+
+from .modelos import Texto
+
+MOSAICO = 1600
+SOLAPE = 200
+
+
+class Motor(Protocol):
+    nombre: str
+
+    def leer(self, img: np.ndarray) -> list[Texto]: ...
+
+
+class RapidOCR:
+    nombre = "pp-ocrv5"
+
+    def __init__(self) -> None:
+        self._motor = _motor_rapidocr()
+
+    def leer(self, img: np.ndarray) -> list[Texto]:
+        r = self._motor(img)
+        if r.boxes is None:
+            return []
+        return [
+            Texto(str(t), tuple((float(x), float(y)) for x, y in caja), float(s))
+            for caja, t, s in zip(r.boxes, r.txts, r.scores)
+        ]
+
+
+@lru_cache(maxsize=1)
+def _motor_rapidocr():
+    from rapidocr import LangRec, ModelType, OCRVersion, RapidOCR as _R
+
+    return _R(
+        params={
+            "Global.log_level": "error",
+            "Det.ocr_version": OCRVersion.PPOCRV5,
+            "Det.model_type": ModelType.MOBILE,
+            "Det.limit_side_len": MOSAICO,
+            "Det.limit_type": "max",
+            "Rec.lang_type": LangRec.LATIN,
+            "Rec.ocr_version": OCRVersion.PPOCRV5,
+            "Rec.model_type": ModelType.MOBILE,
+            "Global.use_cls": True,
+        }
+    )
+
+
+class Tesseract:
+    nombre = "tesseract"
+
+    def __init__(self, idioma: str = "spa+eng") -> None:
+        if not shutil.which("tesseract"):
+            raise RuntimeError("Tesseract no está instalado.")
+        self.idioma = idioma
+
+    def leer(self, img: np.ndarray) -> list[Texto]:
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "m.png"
+            Image.fromarray(img).save(ruta)
+            salida = subprocess.run(
+                ["tesseract", str(ruta), "-", "-l", self.idioma, "--psm", "11", "tsv"],
+                capture_output=True, text=True, check=True,
+            ).stdout
+        textos = []
+        for fila in csv.DictReader(io.StringIO(salida), delimiter="\t", quoting=csv.QUOTE_NONE):
+            t = (fila.get("text") or "").strip()
+            conf = float(fila.get("conf") or -1)
+            if not t or conf < 0:
+                continue
+            x, y, w, h = (float(fila[k]) for k in ("left", "top", "width", "height"))
+            textos.append(Texto(t, ((x, y), (x + w, y), (x + w, y + h), (x, y + h)), conf / 100))
+        return textos
+
+
+def motor(nombre: str = "pp-ocrv5") -> Motor:
+    if nombre in ("pp-ocrv5", "rapidocr"):
+        return RapidOCR()
+    if nombre == "tesseract":
+        return Tesseract()
+    raise ValueError(f"Motor de OCR desconocido: {nombre}")
+
+
+def leer_por_mosaicos(img: np.ndarray, m: Motor, mosaico: int = MOSAICO, solape: int = SOLAPE) -> list[Texto]:
+    """Lee la imagen completa por mosaicos solapados y elimina duplicados."""
+    alto, ancho = img.shape[:2]
+    if max(alto, ancho) <= mosaico:
+        return m.leer(img)
+    paso = mosaico - solape
+    textos: list[Texto] = []
+    for y0 in range(0, max(alto - solape, 1), paso):
+        for x0 in range(0, max(ancho - solape, 1), paso):
+            parte = img[y0 : y0 + mosaico, x0 : x0 + mosaico]
+            for t in m.leer(parte):
+                caja = tuple((x + x0, y + y0) for x, y in t.caja)
+                textos.append(Texto(t.texto, caja, t.confianza))
+    return _sin_duplicados(textos)
+
+
+def _sin_duplicados(textos: list[Texto]) -> list[Texto]:
+    """En el solape un mismo texto aparece dos veces: se queda el de más confianza."""
+    textos = sorted(textos, key=lambda t: -t.confianza)
+    elegidos: list[Texto] = []
+    for t in textos:
+        if not any(_solapan(t, e) for e in elegidos):
+            elegidos.append(t)
+    return elegidos
+
+
+def _rect(t: Texto) -> tuple[float, float, float, float]:
+    xs = [p[0] for p in t.caja]
+    ys = [p[1] for p in t.caja]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _solapan(a: Texto, b: Texto) -> bool:
+    ax0, ay0, ax1, ay1 = _rect(a)
+    bx0, by0, bx1, by1 = _rect(b)
+    ix = max(0.0, min(ax1, bx1) - max(ax0, bx0))
+    iy = max(0.0, min(ay1, by1) - max(ay0, by0))
+    inter = ix * iy
+    if inter == 0:
+        return False
+    menor = min((ax1 - ax0) * (ay1 - ay0), (bx1 - bx0) * (by1 - by0)) or 1.0
+    return inter / menor > 0.5

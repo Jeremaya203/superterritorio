@@ -39,7 +39,32 @@ pip install git+https://github.com/Jeremaya203/superterritorio
 superterritorio ubicar mi-mapa.png -o salida/
 ```
 
-Opciones útiles: `--pais CO` (buscar topónimos en un país, más preciso que la lista mundial de ciudades), `--crs EPSG:9377` (si el mapa no nombra su sistema), `--pagina 3 --dpi 300` (PDF), `--sin-toponimos`, `--ocr tesseract` (comparar con Tesseract).
+Opciones útiles: `--pais CO` (buscar topónimos en un país, más preciso que la lista mundial de ciudades), `--crs EPSG:9377` (si el mapa no nombra su sistema), `--pagina 3 --dpi 300` (PDF), `--sin-toponimos`, `--ocr tesseract` (comparar con Tesseract), `--json` (resultado en JSON por stdout).
+
+## Interfaz
+
+```bash
+superterritorio app
+```
+
+Abre en el navegador una pantalla para soltar o pegar (Ctrl+V) un mapa o un PDF. Muestra el avance real (leyendo el texto, ajustando), pone tu mapa en su lugar sobre OpenStreetMap con control de opacidad, marca cada punto de control (verde usado, rojo descartado, con su residuo) y deja descargar cada archivo o un ZIP con todo. Si se abstiene, dice por qué y qué probar.
+
+El servidor escucha solo en `127.0.0.1` y los archivos quedan en una carpeta temporal que se borra al cerrar. Lo único que sale del equipo son las peticiones de teselas del mapa base; sin conexión se ve solo tu mapa con sus puntos.
+
+![Interfaz de superterritorio: una hoja topográfica del USGS superpuesta en su lugar sobre OpenStreetMap, con el panel de resultado a la derecha](docs/app-resultado.png)
+
+## Plugin de QGIS
+
+![Panel de superterritorio en QGIS tras ubicar la hoja Oakland West](docs/plugin-qgis.png)
+
+Un panel acoplable para QGIS 3.28 a 4.x: eliges una capa ráster o un archivo, pulsas **Ubicar mapa** y la imagen entra al proyecto ya georreferenciada, con una capa opcional de puntos de control (verde: usados; rojo: descartados) y el reporte a un clic. El plugin ejecuta el CLI aparte, en segundo plano, para que sus dependencias no choquen con el Python de QGIS:
+
+```bash
+pipx install git+https://github.com/Jeremaya203/superterritorio   # el CLI, una vez
+python herramientas/empaquetar_plugin.py                         # → dist/superterritorio_qgis-0.1.0.zip
+```
+
+En QGIS: *Complementos › Instalar desde ZIP*. El plugin es GPL-2.0-or-later (lo exige el repositorio de complementos de QGIS); el núcleo sigue bajo MIT. Detalle en [qgis_plugin/superterritorio_qgis/README.md](qgis_plugin/superterritorio_qgis/README.md).
 
 ## Qué tan bien funciona
 
@@ -77,10 +102,15 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev,evaluar]"
 python herramientas/descargar_prueba.py      # mapas USGS y de OpenStreetMap
 python herramientas/generar_sinteticos.py    # mapas sintéticos de Colombia
 python herramientas/evaluar.py datos/prueba/manifiesto.json
+QT_QPA_PLATFORM=offscreen python3 qgis_plugin/pruebas/probar_en_qgis.py   # plugin dentro de QGIS (Python del sistema)
 ```
 
-## Licencia y créditos
+## Autoría, licencia y créditos
 
-Código bajo licencia MIT. OCR: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0) vía [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache-2.0). Topónimos: [GeoNames](https://www.geonames.org/) (CC BY 4.0). Sistemas de coordenadas: [PROJ](https://proj.org/) vía pyproj.
+**Hecho por [Fabián Orlando López Cruz](https://www.linkedin.com/in/fabian-orlando-lopez-cruz-40977b259), creador de [Provident.ia](https://provident-ia.com).** Geógrafo y desarrollador full stack e IA con SIG. superterritorio es un proyecto personal de su autor y lleva la identidad visual de Provident.ia, su marca.
 
-Hecho por [Fabián Orlando López Cruz](https://www.linkedin.com/in/fabian-orlando-lopez-cruz-40977b259), geógrafo y desarrollador full stack e IA con SIG, fundador de [Provident.ia](https://provident-ia.com). Si tu empresa tiene archivos de planos o datos que nadie ha puesto en su lugar, [pide un diagnóstico](https://provident-ia.com).
+- Código: licencia MIT, © 2026 Fabián Orlando López Cruz. El plugin de QGIS (`qgis_plugin/`) se distribuye bajo GPL-2.0-or-later, como exige el repositorio oficial de QGIS.
+- El nombre y el logo de Provident.ia no están cubiertos por la licencia del código.
+- OCR: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0) vía [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache-2.0). Topónimos: [GeoNames](https://www.geonames.org/) (CC BY 4.0). Sistemas de coordenadas: [PROJ](https://proj.org/) vía pyproj. Interfaz: [Leaflet](https://leafletjs.com/) (BSD-2) y teselas de [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors); fuentes Cormorant Garamond, DM Sans y Courier Prime (SIL OFL 1.1).
+
+Si tu empresa tiene datos o mapas que nadie ha puesto en su lugar, [pide un diagnóstico](https://provident-ia.com).

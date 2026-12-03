@@ -1,0 +1,27 @@
+# superterritorio para QGIS
+
+Panel acoplable que georreferencia automáticamente la imagen de un mapa (escaneo, página de PDF, pantallazo) leyendo sus coordenadas o sus topónimos, y la agrega al proyecto ya ubicada. Compatible con QGIS 3.28 a 4.x.
+
+## Instalación
+
+1. Instala la herramienta de línea de comandos (una vez):
+
+   ```bash
+   pipx install git+https://github.com/Jeremaya203/superterritorio
+   ```
+
+   El plugin la ejecuta aparte, como subproceso, para que sus dependencias (OCR, ONNX Runtime) no choquen con el Python de QGIS. La busca en este orden: la ruta que indiques en el panel, el `PATH` y `~/.local/bin` (donde la deja pipx).
+
+2. En QGIS: *Complementos › Administrar e instalar complementos › Instalar desde ZIP* y elige `superterritorio_qgis-<versión>.zip` (se genera con `python herramientas/empaquetar_plugin.py`).
+
+## Uso
+
+*Ráster › superterritorio › Ubicar mapa* abre el panel. Elige una capa ráster del proyecto o un archivo (PNG, JPEG, TIFF, GIF o PDF) y pulsa **Ubicar mapa**. En *Opciones* están el país para los topónimos, el CRS (si el mapa no lo dice), solo cuadrícula, página y dpi del PDF, la carpeta de salida (por defecto `superterritorio/` junto al mapa) y la ruta del ejecutable.
+
+Si lo ubica, agrega la imagen georreferenciada (world file + CRS), acerca la vista y, si quieres, una capa de puntos de control (verde: usados; rojo: descartados, con texto leído y residuo). Si se abstiene, dice por qué y qué probar. **Abrir reporte** muestra el HTML punto por punto; **Georreferenciador** abre el de QGIS y copia la ruta del archivo `.points` para cargarlo (QGIS no ofrece una API para cargarlo directamente).
+
+## Licencia
+
+El plugin es GPL-2.0-or-later (requisito del repositorio oficial de complementos de QGIS). El núcleo de superterritorio sigue bajo MIT; el plugin no lo incluye, lo ejecuta como programa aparte. Detalle en [LICENSE](LICENSE).
+
+Hecho por Fabián Orlando López Cruz ([Provident.ia](https://provident-ia.com)).

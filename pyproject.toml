@@ -29,6 +29,9 @@ superterritorio = "superterritorio.cli:main"
 [tool.setuptools.packages.find]
 include = ["superterritorio*"]
 
+[tool.setuptools.package-data]
+"superterritorio.app" = ["estatico/*", "estatico/fuentes/*", "estatico/leaflet/*", "estatico/leaflet/images/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["ocr: pruebas que cargan el modelo de OCR (más lentas)"]

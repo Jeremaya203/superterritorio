@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="borde" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#F97316"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#140828" stroke="url(#borde)" stroke-width="3"/>
+  <!-- hoja de mapa plegada -->
+  <path d="M12 20 L24 15 L40 20 L52 15 L52 46 L40 51 L24 46 L12 51 Z" fill="none" stroke="#F6F2FB" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M24 15 V46 M40 20 V51" stroke="#F6F2FB" stroke-width="1.6" opacity="0.55"/>
+  <!-- marca de ubicación -->
+  <circle cx="32" cy="33" r="7" fill="none" stroke="#F97316" stroke-width="3"/>
+  <path d="M32 21 V27 M32 39 V45 M20 33 H26 M38 33 H44" stroke="#F97316" stroke-width="3" stroke-linecap="round"/>
+</svg>

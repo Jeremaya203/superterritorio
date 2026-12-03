@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#140828">
+<title>superterritorio · pega un mapa, te lo devuelvo en su lugar</title>
+<link rel="icon" href="/estatico/logo.svg" type="image/svg+xml">
+<link rel="preload" href="/estatico/fuentes/dm-sans-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/estatico/fuentes/cormorant-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estatico/leaflet/leaflet.css">
+<link rel="stylesheet" href="/estatico/tokens.css">
+<link rel="stylesheet" href="/estatico/estilo.css">
+<script src="/estatico/leaflet/leaflet.js" defer></script>
+<script src="/estatico/app.js" defer></script>
+</head>
+<body data-fase="inicio">
+<a class="saltar" href="#principal">Saltar al contenido</a>
+
+
+<header class="marca vidrio">
+  <span class="marca__logo"><img src="/estatico/logo.svg" alt="" width="32" height="32"></span>
+  <span class="marca__nombre">superterritorio</span>
+</header>
+
+<main id="principal">
+  <!-- 1. Inicio: soltar, pegar o elegir -->
+  <section class="tarjeta vidrio entrada" id="entrada" aria-labelledby="titulo-entrada">
+    <p class="etiqueta">Georreferenciación local</p>
+    <h1 id="titulo-entrada" class="titular">Pega un mapa, te lo devuelvo en su lugar.</h1>
+    <p class="bajada">Un escaneo, una página de PDF o un pantallazo: se lee lo que el mapa dice —coordenadas del margen o nombres de lugares— y se ubica. Todo pasa en tu computador.</p>
+
+    <p class="aviso" id="aviso" role="alert" hidden></p>
+    <div class="zona" id="zona" tabindex="0" role="button" aria-describedby="zona-ayuda">
+      <svg class="zona__icono" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 14 18 10l12 4 10-4v24l-10 4-12-4-10 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 10v24M30 14v24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"/><circle cx="24" cy="22" r="3.2" fill="currentColor"/></svg>
+      <span class="zona__texto">Suelta aquí tu mapa o <span class="enlace">elige un archivo</span></span>
+      <span class="zona__atajo" id="zona-ayuda">o pégalo con <kbd>Ctrl</kbd> + <kbd>V</kbd></span>
+    </div>
+    <input type="file" id="archivo" accept="image/png,image/jpeg,image/tiff,image/gif,image/bmp,image/webp,application/pdf,.tif,.tiff,.pdf" hidden>
+    <p class="formatos mono">PNG · JPEG · TIFF · PDF · hasta 200 MB</p>
+
+    <details class="opciones" id="opciones">
+      <summary>Opciones</summary>
+      <div class="opciones__rejilla">
+        <label class="campo">
+          <span class="campo__nombre">País de los topónimos</span>
+          <select id="op-pais" name="pais">
+            <option value="">Ninguno (ciudades del mundo)</option>
+            <option value="AR">Argentina</option><option value="BO">Bolivia</option><option value="BR">Brasil</option>
+            <option value="CL">Chile</option><option value="CO">Colombia</option><option value="CR">Costa Rica</option>
+            <option value="CU">Cuba</option><option value="EC">Ecuador</option><option value="SV">El Salvador</option>
+            <option value="ES">España</option><option value="US">Estados Unidos</option><option value="GT">Guatemala</option>
+            <option value="HN">Honduras</option><option value="MX">México</option><option value="NI">Nicaragua</option>
+            <option value="PA">Panamá</option><option value="PY">Paraguay</option><option value="PE">Perú</option>
+            <option value="PR">Puerto Rico</option><option value="DO">República Dominicana</option>
+            <option value="UY">Uruguay</option><option value="VE">Venezuela</option>
+          </select>
+          <span class="campo__ayuda">La primera vez se descarga el nomenclátor de GeoNames de ese país.</span>
+        </label>
+        <label class="campo">
+          <span class="campo__nombre">Sistema de coordenadas</span>
+          <input id="op-crs" name="crs" class="mono" placeholder="EPSG:9377" autocomplete="off" spellcheck="false">
+          <span class="campo__ayuda">Solo si el mapa no lo dice y usa coordenadas planas.</span>
+        </label>
+        <div class="campo campo--par">
+          <label><span class="campo__nombre">Página del PDF</span>
+            <input id="op-pagina" name="pagina" type="number" min="1" value="1" inputmode="numeric"></label>
+          <label><span class="campo__nombre">Resolución (dpi)</span>
+            <input id="op-dpi" name="dpi" type="number" min="50" max="600" step="10" value="200" inputmode="numeric"></label>
+        </div>
+        <label class="interruptor">
+          <input id="op-sin-toponimos" name="sin_toponimos" type="checkbox">
+          <span>Usar solo la cuadrícula, sin topónimos</span>
+        </label>
+      </div>
+      <button type="button" class="boton boton--secundario" id="reintentar" hidden>Volver a intentar con estas opciones</button>
+    </details>
+  </section>
+
+  <!-- 2. Procesando -->
+  <section class="tarjeta vidrio proceso" id="proceso" aria-labelledby="titulo-proceso" hidden>
+    <p class="etiqueta">Trabajando</p>
+    <h2 id="titulo-proceso" class="titular titular--medio" tabindex="-1">Ubicando <span id="proceso-nombre"></span></h2>
+    <div class="proceso__vista"><img id="proceso-img" alt="Vista previa del mapa que se está procesando" hidden></div>
+    <ol class="pasos" id="pasos">
+      <li data-paso="leyendo"><span class="pasos__marca" aria-hidden="true"></span><span>Leyendo el texto del mapa</span></li>
+      <li data-paso="ajustando"><span class="pasos__marca" aria-hidden="true"></span><span>Ajustando la georreferencia</span></li>
+      <li data-paso="listo"><span class="pasos__marca" aria-hidden="true"></span><span>Listo</span></li>
+    </ol>
+    <p class="proceso__tiempo mono"><span id="proceso-seg">0</span> s · una hoja escaneada grande puede tardar medio minuto</p>
+  </section>
+
+  <!-- 3. Resultado -->
+  <section class="tarjeta vidrio panel" id="panel" aria-labelledby="titulo-panel" hidden>
+    <div class="panel__cabeza">
+      <p class="etiqueta" id="panel-etiqueta">Ubicado</p>
+      <h2 id="titulo-panel" class="titular titular--medio" tabindex="-1"></h2>
+      <p class="panel__frase" id="panel-frase"></p>
+    </div>
+
+    <dl class="cifras" id="cifras"></dl>
+
+    <div class="bloque" id="bloque-opacidad">
+      <label class="control" for="opacidad"><span class="etiqueta etiqueta--suave">Opacidad de tu mapa</span>
+        <output id="opacidad-valor" class="mono" for="opacidad">85 %</output></label>
+      <input type="range" id="opacidad" min="0" max="100" value="85">
+      <p class="leyenda"><span class="punto punto--usado" aria-hidden="true"></span>Usado en el ajuste
+        <span class="punto punto--descartado" aria-hidden="true"></span>Descartado</p>
+    </div>
+
+    <div class="bloque" id="bloque-motivos" hidden>
+      <h3 class="etiqueta etiqueta--suave" id="motivos-titulo">Advertencias</h3>
+      <ul class="lista" id="motivos"></ul>
+    </div>
+
+    <div class="bloque" id="bloque-sugerencias" hidden>
+      <h3 class="etiqueta etiqueta--suave">Qué probar</h3>
+      <ul class="lista lista--sugerencias" id="sugerencias"></ul>
+      <button type="button" class="boton boton--secundario" id="probar-opciones">Probar con otras opciones</button>
+    </div>
+
+    <details class="bloque puntos" id="bloque-puntos">
+      <summary><span class="etiqueta etiqueta--suave">Puntos de control</span></summary>
+      <div class="tabla-envoltura">
+        <table class="tabla">
+          <thead><tr><th scope="col">Texto leído</th><th scope="col">Eje</th><th scope="col">Residuo</th></tr></thead>
+          <tbody id="tabla-puntos"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <div class="bloque descargas">
+      <h3 class="etiqueta etiqueta--suave">Descargas</h3>
+      <a class="boton" id="descargar-zip" href="#" download>Descargar todo (ZIP)</a>
+      <ul class="archivos" id="archivos"></ul>
+    </div>
+
+    <button type="button" class="boton boton--fantasma" id="otro">Ubicar otro mapa</button>
+  </section>
+</main>
+
+<!-- el mapa va al final del DOM para que el teclado llegue primero a la tarjeta -->
+<div id="mapa" class="mapa" aria-hidden="true"></div>
+<div class="velo" aria-hidden="true"></div>
+
+<div class="sin-red vidrio" id="sin-red" role="status" hidden>Sin conexión: se muestra solo tu mapa, sin mapa base.</div>
+<div class="arrastre" id="arrastre" aria-hidden="true"><p>Suéltalo para ubicarlo</p></div>
+<p class="sr" aria-live="polite" id="vivo"></p>
+
+<footer class="pie">
+  <a href="https://github.com/Jeremaya203/superterritorio" rel="noopener" target="_blank">superterritorio</a>
+  · hecho por Fabián Orlando López Cruz, creador de <a href="https://provident-ia.com" rel="noopener" target="_blank">Provident.ia</a>
+</footer>
+</body>
+</html>

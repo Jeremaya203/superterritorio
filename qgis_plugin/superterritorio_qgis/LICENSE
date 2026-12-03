@@ -1,0 +1,33 @@
+superterritorio — plugin de QGIS
+Copyright (C) 2026 Fabián Orlando López Cruz (Provident.ia)
+
+LICENCIA DEL PLUGIN: GPL-2.0-or-later
+
+Este plugin (todo lo que hay en esta carpeta, superterritorio_qgis/) es
+software libre: puedes redistribuirlo y modificarlo bajo los términos de la
+Licencia Pública General GNU publicada por la Free Software Foundation, en su
+versión 2 o (a tu elección) cualquier versión posterior.
+
+Se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; ni
+siquiera la garantía implícita de COMERCIABILIDAD o IDONEIDAD PARA UN
+PROPÓSITO PARTICULAR. Consulta la Licencia Pública General GNU para más
+detalles: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+POR QUÉ DOS LICENCIAS
+
+- El núcleo de superterritorio (el paquete de Python `superterritorio` y su
+  línea de comandos, https://github.com/Jeremaya203/superterritorio) está bajo
+  licencia MIT, compatible con la GPL.
+- El repositorio oficial de complementos de QGIS exige que los complementos
+  se publiquen bajo una licencia compatible con GPL-2.0-or-later, porque se
+  enlazan con QGIS (GPL). Por eso este plugin lleva GPL-2.0-or-later.
+- El plugin no incluye ni importa el núcleo: ejecuta el programa
+  `superterritorio` instalado aparte, como un proceso independiente, y lee su
+  resultado en JSON. El núcleo conserva su licencia MIT.
+
+---
+
+The QGIS plugin in this folder is licensed under GPL-2.0-or-later, as the
+official QGIS plugin repository requires. The superterritorio core (Python
+package and command-line tool) remains MIT-licensed; the plugin runs it as a
+separate process and does not bundle it.

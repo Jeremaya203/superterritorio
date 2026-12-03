@@ -1,9 +1,12 @@
-"""Línea de comandos: superterritorio ubicar MAPA [opciones]."""
+"""Línea de comandos: superterritorio ubicar MAPA [opciones] · superterritorio app."""
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from . import imagen, salidas
@@ -25,23 +28,43 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--ocr", default="pp-ocrv5", choices=["pp-ocrv5", "tesseract"], help="motor de OCR")
     u.add_argument("--pagina", type=int, default=1, help="página del PDF (desde 1)")
     u.add_argument("--dpi", type=int, default=imagen.DPI_PDF, help="resolución para rasterizar el PDF")
+    u.add_argument("--json", action="store_true",
+                   help="imprimir el resultado como JSON en stdout (los mensajes van a stderr)")
+    g = sub.add_parser("app", help="abrir la interfaz gráfica en el navegador (servidor local en 127.0.0.1)")
+    g.add_argument("--puerto", type=int, default=0, help="puerto local (por defecto, uno libre)")
+    g.add_argument("--no-abrir", action="store_true", help="no abrir el navegador")
     a = ap.parse_args(argv)
 
+    if a.orden == "app":
+        from .app import iniciar
+
+        return iniciar(a.puerto, abrir=not a.no_abrir)
+
     if not a.mapa.exists():
+        if a.json:
+            print(json.dumps({"estado": "error", "motivos": [f"No existe: {a.mapa}"]}, ensure_ascii=False))
         print(f"No existe: {a.mapa}", file=sys.stderr)
         return 1
-    img = imagen.cargar(a.mapa, a.pagina, a.dpi)
-    res = ubicar_imagen(img, a.ocr, a.crs, a.pais, not a.sin_toponimos)
-    archivos = salidas.escribir(res, img, a.mapa, a.salida)
-    if res.estado == "ubicado":
-        print(f"Ubicado por {res.metodo} en {res.crs}; error medio en los puntos de control: {res.error_medio_m:.1f} m.")
-    else:
-        print("No se ubicó (la herramienta prefiere abstenerse a inventar):")
-    for m in res.motivos:
-        print(f"  - {m}")
-    print("Archivos:")
-    for f in archivos:
-        print(f"  {f}")
+    # Con --json, stdout queda reservado al JSON: cualquier otra impresión va a stderr.
+    salida_texto = sys.stderr if a.json else sys.stdout
+    with contextlib.redirect_stdout(salida_texto):
+        img = imagen.cargar(a.mapa, a.pagina, a.dpi)
+        res = ubicar_imagen(img, a.ocr, a.crs, a.pais, not a.sin_toponimos)
+        archivos = salidas.escribir(res, img, a.mapa, a.salida)
+        if res.estado == "ubicado":
+            print(f"Ubicado por {res.metodo} en {res.crs}; error medio en los puntos de control: {res.error_medio_m:.1f} m.")
+        else:
+            print("No se ubicó (la herramienta prefiere abstenerse a inventar):")
+        for m in res.motivos:
+            print(f"  - {m}")
+        print("Archivos:")
+        for f in archivos:
+            print(f"  {f}")
+    if a.json:
+        datos = asdict(res)
+        datos["archivos"] = [str(f.resolve()) for f in archivos]
+        datos["entrada"] = str(a.mapa.resolve())
+        print(json.dumps(datos, ensure_ascii=False))
     return 0 if res.estado == "ubicado" else 2
 
 

@@ -61,13 +61,22 @@ verdad se revisó con una superposición de lugares de GeoNames. Ojo: ArcGIS lla
   geográfica; Bucaramanga, Rionegro y Mocoa) y, revisados a ojo con lugares de GeoNames, quedaron
   en su sitio; 8 se abstuvieron. Ninguna ubicación falsa.
 
+**Cambio del 2026-12-04, hojas que abarcan grados enteros:** u10 (San Francisco, 1:250 000,
+2° × 1°) quedaba a 400 m. No era el OCR: en una hoja así los meridianos convergen y el marco es un
+trapecio, que un ajuste afín en grados no puede representar (residuos de ±450 m de signo opuesto
+arriba y abajo). Ahora una cuadrícula geográfica se ajusta también en una transversa de Mercator
+centrada en el mapa, por mínimos cuadrados no lineales (cada etiqueta fija su meridiano o su
+paralelo), y se usa esa solución solo si baja el residuo al menos un 30 % y un píxel. u10 pasó a
+118 m (3,6 px); el resto es el datum: el mapa no lo nombra, la herramienta lo pregunta y con NAD27
+queda en 42 m. Ningún otro mapa cambió, porque en hojas pequeñas la convergencia no se nota.
+
 **Advertencia honesta:** los parámetros de la herramienta se ajustaron mirando este mismo
 conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para afinarla.
 
 ## PP-OCRv5 (motor por defecto)
 
 - Mapas con verdad: 44 · ubicados: 42 · abstenciones: 2
-- Ubicados con error mediano ≤ 10 píxeles: 41
+- Ubicados con error mediano ≤ 10 píxeles: 42
 - Sin verdad exacta (se revisan a ojo): 12, ubicados: 4
 - Error mediano (mediana entre mapas ubicados): 9.4 m
 - Tiempo mediano por mapa: 9.8 s
@@ -80,10 +89,10 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 | u04 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 15 | 6.8 m | 9.9 m | 2.5 | 14.4 |
 | u05 | usgs | topo-historico-1:25000 | ubicado | cuadricula-geografica | 12 | 10.5 m | 29.8 m | 3.7 | 10.4 |
 | u06 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 13 | 9.3 m | 16.4 m | 3.4 | 20.6 |
-| u07 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 15 | 3.4 m | 10.5 m | 1.2 | 20.4 |
+| u07 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 15 | 3.4 m | 10.5 m | 1.2 | 20.5 |
 | u08 | usgs | topo-historico-1:62500 | ubicado | cuadricula-geografica | 12 | 15.0 m | 38.8 m | 2.7 | 17.1 |
 | u09 | usgs | topo-historico-1:125000 | ubicado | cuadricula-geografica | 9 | 74.4 m | 209.7 m | 6.9 | 12.6 |
-| u10 | usgs | topo-historico-1:250000 | ubicado | cuadricula-geografica | 19 | 400.0 m | 1189.4 m | 12.2 | 18.6 |
+| u10 | usgs | topo-historico-1:250000 | ubicado | cuadricula-geografica | 19 | 117.6 m | 148.8 m | 3.6 | 18.6 |
 | s01 | sintetico | a-geografica-dms | ubicado | cuadricula-geografica | 18 | 79.1 m | 192.0 m | 1.0 | 1.7 |
 | s02 | sintetico | a-geografica-dms-espaciada | ubicado | cuadricula-geografica | 21 | 395.3 m | 435.8 m | 4.5 | 2.1 |
 | s03 | sintetico | a-geografica-decimal | ubicado | cuadricula-geografica | 20 | 355.6 m | 397.9 m | 3.7 | 2.0 |
@@ -107,7 +116,7 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 | o09 | osm | ciudad-control | abstencion | — | 0 | — m | — m | — | 0.2 |
 | p01 | plano | plano-pdf | ubicado | cuadricula-plana | 16 | 0.8 m | 1.4 m | 0.3 | 24.1 |
 | p02 | plano | plano-pdf | ubicado | cuadricula-plana | 29 | 1.1 m | 2.5 m | 0.2 | 19.2 |
-| p03 | plano | plano-pdf | ubicado | cuadricula-plana | 22 | 3.3 m | 6.1 m | 0.2 | 15.2 |
+| p03 | plano | plano-pdf | ubicado | cuadricula-plana | 22 | 3.3 m | 6.1 m | 0.2 | 15.1 |
 | p04 | plano | plano-pdf | ubicado | cuadricula-plana | 27 | 0.3 m | 0.6 m | 0.3 | 19.5 |
 | p05 | plano | plano-pdf | ubicado | cuadricula-plana | 44 | 0.7 m | 1.2 m | 0.4 | 41.4 |
 | p06 | plano | plano-pdf | ubicado | cuadricula-plana | 22 | 1.7 m | 4.1 m | 0.2 | 16.0 |
@@ -117,11 +126,11 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 | c02 | plano | plano-control | ubicado | cuadricula-plana | 8 | 0.9 m | 1.6 m | 0.7 | 32.8 |
 | c03 | plano | plano-control | ubicado | cuadricula-geografica | 26 | 4.4 m | 5.4 m | 1.7 | 24.4 |
 | c04 | plano | plano-control | ubicado | cuadricula-plana | 28 | 6.0 m | 8.7 m | 0.5 | 19.9 |
-| c05 | plano | plano-control | ubicado | cuadricula-plana | 28 | 0.1 m | 0.3 m | 0.1 | 24.0 |
+| c05 | plano | plano-control | ubicado | cuadricula-plana | 28 | 0.1 m | 0.3 m | 0.1 | 23.9 |
 | c06 | plano | plano-control-origen-local | ubicado | cuadricula-geografica | 14 | sin verdad exacta (centro a 6.7 km de la cabecera) | — m | — | 15.5 |
 | c07 | plano | plano-control-origen-local | abstencion | — | 0 | — m | — m | — | 27.0 |
-| c08 | plano | plano-control-origen-local | ubicado | cuadricula-plana | 34 | sin verdad exacta (centro a 3.6 km de la cabecera) | — m | — | 32.3 |
-| c09 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 45.2 |
+| c08 | plano | plano-control-origen-local | ubicado | cuadricula-plana | 34 | sin verdad exacta (centro a 3.6 km de la cabecera) | — m | — | 32.2 |
+| c09 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 45.1 |
 | c10 | plano | plano-control-sin-verdad | ubicado | cuadricula-plana | 21 | sin verdad exacta (centro a 1.8 km de la cabecera) | — m | — | 4.8 |
 | c11 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 2.5 |
 | c12 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 9.1 |
@@ -134,7 +143,7 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 ## Motivos de abstención y advertencias
 
 - **u09**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
-- **u10**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **u10**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros). / El mapa abarca lo suficiente para que los meridianos converjan: se ajustó en una transversa de Mercator local y no en grados (error medio 183 m → 29 m).
 - **s01**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
 - **s02**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
 - **s03**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).

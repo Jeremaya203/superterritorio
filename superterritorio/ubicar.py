@@ -9,7 +9,7 @@ import time
 
 import numpy as np
 
-from . import ajuste, aptitud, coordenadas, crs as crs_mod, marcas, ocr, toponimos
+from . import ajuste, aptitud, coordenadas, crs as crs_mod, marcas, ocr, proyeccion, toponimos
 from .modelos import Etiqueta, Resultado, Texto
 
 
@@ -156,7 +156,11 @@ def _por_cuadricula(etqs: list[Etiqueta], textos: list[Texto], ancho: int, alto:
         crs, aviso = datum_o_forzado(textos, crs_forzado, geografica=True, datum=datum)
         if aviso:
             motivos.append(aviso)
-        return _resultado(ax, ay, crs, "cuadricula-geografica", motivos)
+        res = _resultado(ax, ay, crs, "cuadricula-geografica", motivos)
+        nota = proyeccion.quizas_proyectar(res, ax, ay, ancho, alto)
+        if nota:
+            motivos.append(nota)
+        return res
 
     # 2) cuadrícula plana: necesita saber el sistema
     if len(planas) >= 2 * ajuste.MIN_POR_EJE:

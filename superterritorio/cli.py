@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
                             dpi=a.dpi if str(a.mapa).lower().endswith(".pdf") else None)
         archivos = salidas.escribir(res, img, a.mapa, a.salida)
         if res.estado == "ubicado":
-            print(f"Ubicado por {res.metodo} en {res.crs}; error medio en los puntos de control: {res.error_medio_m:.1f} m.")
+            print(f"Ubicado por {res.metodo} en {salidas.nombre_crs(res.crs)}; error medio en los puntos de control: {res.error_medio_m:.1f} m.")
         else:
             print("No se ubicó (la herramienta prefiere abstenerse a inventar):")
         if res.aptitud_texto:

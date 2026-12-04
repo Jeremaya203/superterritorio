@@ -427,10 +427,14 @@ def resumen(t: Trabajo, res: Resultado, img: np.ndarray, salida: Path, sobre: di
             if math.isfinite(lon) and math.isfinite(lat):
                 d["lat"], d["lon"] = lat, lon
         puntos.append(d)
-    crs_nombre = None
+    crs_nombre = crs_corto = None
     if res.crs:
         try:
-            crs_nombre = CRS.from_user_input(res.crs).name
+            c = CRS.from_user_input(res.crs)
+            crs_nombre = c.name
+            autoridad = c.to_authority()
+            # un CRS a la medida (transversa de Mercator local) va completo en el .prj
+            crs_corto = ":".join(autoridad) if autoridad else "a la medida (WKT en el .prj)"
         except Exception:  # noqa: BLE001
             crs_nombre = None
     archivos = sorted(salida.iterdir(), key=lambda p: (p.suffix.lower() in EXTENSIONES, p.name))
@@ -438,7 +442,7 @@ def resumen(t: Trabajo, res: Resultado, img: np.ndarray, salida: Path, sobre: di
         "estado": res.estado,
         "metodo": res.metodo,
         "metodo_llano": METODOS.get(res.metodo or "", None),
-        "crs": res.crs,
+        "crs": crs_corto or res.crs,
         "crs_nombre": crs_nombre,
         "error_medio_m": res.error_medio_m,
         "error_px": res.error_px,

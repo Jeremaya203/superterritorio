@@ -112,7 +112,7 @@ def reporte_html(res: Resultado, img: np.ndarray, nombre: str) -> str:
             f"<td>{residuo}</td><td>{'sí' if p.usado else html.escape(p.motivo or 'no')}</td></tr>"
         )
     if res.estado == "ubicado":
-        titular = (f"Ubicado por {res.metodo} en {res.crs}. Error medio en los puntos de control: "
+        titular = (f"Ubicado por {res.metodo} en {nombre_crs(res.crs)}. Error medio en los puntos de control: "
                    f"{res.error_medio_m:,.1f} m.".replace(",", " "))
     else:
         titular = "No se ubicó: la evidencia no alcanza y la herramienta prefiere no inventar."
@@ -154,6 +154,13 @@ Verde: usado en el ajuste. Rojo: descartado, con su motivo en la tabla. Los resi
 <p class="nota">Generado por superterritorio. Lo que se afirma se puede verificar: cada punto viene de un texto visible en la imagen.</p>
 <p class="nota">superterritorio es abierto; lo hizo Fabián Orlando López Cruz, creador de <a href="https://provident-ia.com">Provident.ia</a>. ¿Tu empresa tiene planos o datos sin ubicar? <a href="https://provident-ia.com/inteligencia-de-datos.html">Pide un diagnóstico</a>.</p>
 </body></html>"""
+
+
+def nombre_crs(crs: str) -> str:
+    """EPSG:4326 para los de catálogo; el nombre para uno a la medida (su WKT va en el .prj)."""
+    c = CRS.from_user_input(crs)
+    autoridad = c.to_authority()
+    return ":".join(autoridad) if autoridad else c.name
 
 
 def metros_por_unidad(crs: str, lat: float | None = None, eje: str | None = None) -> float:

@@ -109,7 +109,7 @@ La herramienta solo conoce el error de sus propios puntos de control, y ese erro
 
 ## Límites, dichos de frente
 
-- **Solo transformaciones afines.** Un mapa muy deformado (papel arrugado, fotocopia torcida) necesita más puntos y una transformación polinómica; los residuos del reporte lo delatan.
+- **Solo transformaciones afines**, en el sistema del mapa. Una cuadrícula geográfica de una hoja grande (uno o dos grados) se ajusta en una transversa de Mercator local, porque en grados el marco es un trapecio; el CRS a la medida va completo en el `.prj`. Un mapa muy deformado (papel arrugado, fotocopia torcida) necesita más puntos y una transformación polinómica; los residuos del reporte lo delatan.
 - **Supone el norte aproximadamente arriba** (giro menor de 8°).
 - **Cada etiqueta se lleva a su marca en el margen** cuando la encuentra nítida; si no, se toma su centro y el error típico es de algunos píxeles.
 - **Los topónimos dan una ubicación aproximada**: la etiqueta de una ciudad va al lado del punto, no encima.

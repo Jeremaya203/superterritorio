@@ -100,6 +100,25 @@ def test_origen_ajeno_rechazado(servidor):
     assert codigo == 403
 
 
+def test_host_de_tunel_solo_si_se_permite(tmp_path):
+    """Con --permitir-host se atiende ese nombre (y su origen HTTPS); los demás siguen fuera."""
+    import threading
+
+    srv = crear_servidor(0, Almacen(tmp_path), hosts_extra=("https://abc.trycloudflare.com/",))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        assert _pedir(f"{base}/", cabeceras={"Host": "abc.trycloudflare.com"})[0] == 200
+        assert _pedir(f"{base}/", cabeceras={"Host": "malo.example"})[0] == 403
+        cuerpo, tipo = _multipart({}, ("m.png", b"x"))
+        cab = {"Content-Type": tipo, "Host": "abc.trycloudflare.com"}
+        assert _pedir(f"{base}/api/ubicar", cuerpo, {**cab, "Origin": "http://abc.trycloudflare.com"})[0] == 403
+        assert _pedir(f"{base}/api/ubicar", cuerpo, {**cab, "Origin": "https://abc.trycloudflare.com"})[0] != 403
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
 def test_rechazos_de_subida(servidor):
     assert _subir(servidor, "virus.exe", b"MZ")[0] == 400
     codigo, _, cuerpo = _subir(servidor, "m.png", b"\x89PNG", crs="NO-ES-UN-CRS")

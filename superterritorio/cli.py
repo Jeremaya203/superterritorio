@@ -73,12 +73,15 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("app", help="abrir la interfaz gráfica en el navegador (servidor local en 127.0.0.1)")
     g.add_argument("--puerto", type=int, default=0, help="puerto local (por defecto, uno libre)")
     g.add_argument("--no-abrir", action="store_true", help="no abrir el navegador")
+    g.add_argument("--permitir-host", action="append", default=[], metavar="NOMBRE",
+                   help="atender también este nombre público por HTTPS (p. ej. el de un túnel "
+                        "abc.trycloudflare.com para probar desde el teléfono); se puede repetir")
     a = ap.parse_args(argv)
 
     if a.orden == "app":
         from .app import iniciar
 
-        return iniciar(a.puerto, abrir=not a.no_abrir)
+        return iniciar(a.puerto, abrir=not a.no_abrir, hosts_extra=tuple(a.permitir_host))
 
     if not a.mapa.exists():
         if a.json:

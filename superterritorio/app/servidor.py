@@ -554,6 +554,7 @@ class Manejador(BaseHTTPRequestHandler):
     server_version = "superterritorio"
     sys_version = ""
     almacen: Almacen  # lo fija crear_servidor
+    hosts_extra: tuple[str, ...] = ()  # nombres públicos permitidos (túnel), solo HTTPS
 
     def log_message(self, formato, *args):  # silencioso salvo errores
         pass
@@ -563,14 +564,16 @@ class Manejador(BaseHTTPRequestHandler):
         """Protege contra DNS rebinding: solo se atiende a 127.0.0.1/localhost en nuestro puerto."""
         puerto = self.server.server_address[1]
         host = (self.headers.get("Host") or "").lower()
-        return host in (f"127.0.0.1:{puerto}", f"localhost:{puerto}")
+        return host in (f"127.0.0.1:{puerto}", f"localhost:{puerto}") or host in self.hosts_extra
 
     def _origen_valido(self) -> bool:
         origen = self.headers.get("Origin")
         if origen is None:
             return True
         puerto = self.server.server_address[1]
-        return origen.lower() in (f"http://127.0.0.1:{puerto}", f"http://localhost:{puerto}")
+        origen = origen.lower()
+        return origen in (f"http://127.0.0.1:{puerto}", f"http://localhost:{puerto}") or \
+            any(origen == f"https://{h}" for h in self.hosts_extra)
 
     def _cabeceras(self, codigo: int, tipo: str, largo: int, extra: dict | None = None) -> None:
         self.send_response(codigo)
@@ -732,18 +735,25 @@ def _dentro(base: Path, nombre: str) -> Path | None:
 
 # ------------------------------------------------------------- arranque
 
-def crear_servidor(puerto: int = 0, almacen: Almacen | None = None) -> ThreadingHTTPServer:
-    """Servidor en 127.0.0.1 (puerto 0: el sistema elige uno libre). No lo arranca."""
-    manejador = type("ManejadorSesion", (Manejador,), {"almacen": almacen or Almacen()})
+def crear_servidor(puerto: int = 0, almacen: Almacen | None = None,
+                   hosts_extra: tuple[str, ...] = ()) -> ThreadingHTTPServer:
+    """Servidor en 127.0.0.1 (puerto 0: el sistema elige uno libre). No lo arranca.
+
+    `hosts_extra`: nombres públicos que se atienden además de 127.0.0.1, por ejemplo el
+    de un túnel (abc.trycloudflare.com) para probar desde el teléfono. Solo por HTTPS."""
+    hosts = tuple(h.strip().lower().removeprefix("https://").rstrip("/") for h in hosts_extra if h.strip())
+    manejador = type("ManejadorSesion", (Manejador,), {"almacen": almacen or Almacen(), "hosts_extra": hosts})
     srv = ThreadingHTTPServer(("127.0.0.1", puerto), manejador)
     srv.daemon_threads = True
     return srv
 
 
-def iniciar(puerto: int = 0, abrir: bool = True) -> int:
-    srv = crear_servidor(puerto)
+def iniciar(puerto: int = 0, abrir: bool = True, hosts_extra: tuple[str, ...] = ()) -> int:
+    srv = crear_servidor(puerto, hosts_extra=hosts_extra)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     print(f"superterritorio está en {url}", flush=True)
+    for h in srv.RequestHandlerClass.hosts_extra:
+        print(f"También atiende https://{h}/ (cualquiera con ese enlace puede usarla).", flush=True)
     print("Todo se procesa en este computador. Ctrl+C para cerrar.", flush=True)
     if abrir:
         threading.Timer(0.3, webbrowser.open, args=(url,)).start()

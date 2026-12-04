@@ -400,6 +400,8 @@ class PanelUbicar(QWidget):
                         for k, v in nucleo.resumen(res))
         avisos = "".join(f"<li>{html.escape(m)}</li>" for m in res.motivos)
         cuerpo = f"<b>Ubicado.</b> Lo agregué al proyecto y acerqué la vista.<table>{filas}</table>"
+        if res.aptitud_texto:
+            cuerpo += f"<p><b>Para qué sirve:</b> {html.escape(res.aptitud_texto)}</p>"
         if avisos:
             cuerpo += f"<p style='margin-bottom:0'>Advertencias y notas:</p><ul style='margin-top:0'>{avisos}</ul>"
         self._mostrar("ubicado", cuerpo, botones=True)

@@ -245,6 +245,7 @@
       : `La evidencia que hay en ${nombre} no alcanza para ubicarlo con confianza, y una ubicación inventada sería peor que ninguna.`;
 
     cifras(r, ubicado);
+    aptitud(r, ubicado);
 
     const motivos = $("motivos");
     motivos.replaceChildren(...r.motivos.map((m) => li(m)));
@@ -290,14 +291,32 @@
       : `No se ubicó ${nombre}: la evidencia no alcanza. Revisa el panel para ver por qué y qué probar.`);
   }
 
+  const VEREDICTOS = {
+    visualizar: "Para visualizar",
+    superponer: "Para superponer",
+    verificar: "Cumple NMAS · verifica antes de medir",
+  };
+
+  function aptitud(r, ubicado) {
+    const bloque = $("bloque-aptitud");
+    bloque.hidden = !(ubicado && r.aptitud);
+    if (bloque.hidden) return;
+    bloque.dataset.aptitud = r.aptitud;
+    $("aptitud-veredicto").textContent = VEREDICTOS[r.aptitud] || r.aptitud;
+    $("aptitud-texto").textContent = r.aptitud_texto || "";
+  }
+
   function li(texto) { const x = document.createElement("li"); x.textContent = texto; return x; }
 
   function cifras(r, ubicado) {
     const dl = $("cifras");
     const filas = ubicado ? [
-      ["Error medio", metros(r.error_medio_m), "en los puntos de control"],
+      ["Error medio", metros(r.error_medio_m),
+        r.error_px != null ? `${num.format(r.error_px)} px en los puntos de control` : "en los puntos de control"],
       ["Puntos", `${r.usados}`, `usados · ${r.descartados} descartado${r.descartados === 1 ? "" : "s"}`],
       ["Sistema de coordenadas", r.crs, r.crs_nombre, "ancho mono"],
+      ...(r.escala ? [["Escala del mapa", `1:${num0.format(r.escala)}`,
+        r.pixel_m ? `1 px ≈ ${metros(r.pixel_m)} en el terreno` : "leída en el mapa", "ancho mono"]] : []),
     ] : [
       ["Textos leídos", num0.format(r.textos_leidos), "en la imagen"],
       ["Tiempo", `${num.format(r.segundos)} s`, `imagen de ${num0.format(r.ancho)} × ${num0.format(r.alto)} px`],

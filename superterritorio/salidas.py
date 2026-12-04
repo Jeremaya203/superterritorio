@@ -117,6 +117,17 @@ def reporte_html(res: Resultado, img: np.ndarray, nombre: str) -> str:
     else:
         titular = "No se ubicó: la evidencia no alcanza y la herramienta prefiere no inventar."
     motivos = "".join(f"<li>{html.escape(m)}</li>" for m in res.motivos)
+    detalle = []
+    if res.escala:
+        detalle.append(f"escala impresa 1:{res.escala:,}".replace(",", " "))
+    if res.pixel_m:
+        detalle.append(f"1 px ≈ {res.pixel_m:,.1f} m en el terreno".replace(",", " "))
+    if res.error_px is not None:
+        detalle.append(f"error medio {res.error_px:.1f} px")
+    aptitud = ""
+    if res.aptitud_texto:
+        aptitud = (f'<p class="aptitud"><strong>Para qué sirve:</strong> {html.escape(res.aptitud_texto)}</p>'
+                   + (f'<p class="nota">{html.escape(" · ".join(detalle))}</p>' if detalle else ""))
     usados = sum(p.usado for p in res.puntos)
     return f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>superterritorio — {html.escape(nombre)}</title>
@@ -125,10 +136,11 @@ body{{font-family:system-ui,sans-serif;margin:2rem;max-width:1200px;color:#1c191
 h1{{font-size:1.3rem}} .estado{{font-size:1.1rem;font-weight:600}}
 table{{border-collapse:collapse;width:100%;font-size:.9rem}} td,th{{border-bottom:1px solid #e7e5e4;padding:.3rem .5rem;text-align:left}}
 tr.descartado{{color:#991b1b}} .lienzo{{position:relative;display:inline-block}} svg{{position:absolute;left:0;top:0}}
-.nota{{color:#57534e;font-size:.9rem}}
+.nota{{color:#57534e;font-size:.9rem}} .aptitud{{background:#fff7ed;border-left:4px solid #C2410C;padding:.6rem .8rem}}
 </style></head><body>
 <h1>{html.escape(nombre)}</h1>
 <p class="estado">{html.escape(titular)}</p>
+{aptitud}
 <ul>{motivos}</ul>
 <p class="nota">Imagen de {ancho} × {alto} px · {res.textos_leidos} textos leídos · {usados} puntos usados de {len(res.puntos)} · {res.segundos:.1f} s.
 Verde: usado en el ajuste. Rojo: descartado, con su motivo en la tabla. Los residuos son la distancia entre lo que dice la etiqueta y lo que dice el ajuste.</p>

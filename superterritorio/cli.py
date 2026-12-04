@@ -55,6 +55,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Ubicado por {res.metodo} en {res.crs}; error medio en los puntos de control: {res.error_medio_m:.1f} m.")
         else:
             print("No se ubicó (la herramienta prefiere abstenerse a inventar):")
+        if res.aptitud_texto:
+            print(f"Para qué sirve: {res.aptitud_texto}")
         for m in res.motivos:
             print(f"  - {m}")
         print("Archivos:")

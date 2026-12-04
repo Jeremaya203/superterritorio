@@ -8,7 +8,7 @@ import time
 
 import numpy as np
 
-from . import ajuste, coordenadas, crs as crs_mod, marcas, ocr, toponimos
+from . import ajuste, aptitud, coordenadas, crs as crs_mod, marcas, ocr, toponimos
 from .modelos import Etiqueta, Resultado, Texto
 
 
@@ -50,6 +50,7 @@ def ubicar_imagen(
         res = Resultado("abstencion", motivos=motivos or ["No se encontró evidencia suficiente."])
     res.ancho, res.alto = ancho, alto
     res.textos_leidos = len(textos)
+    aptitud.evaluar(res, textos)
     res.segundos = time.perf_counter() - t0
     return res
 

@@ -144,6 +144,10 @@ class Resultado:
     crs: str | None = None
     geotransform: tuple[float, ...] | None = None
     error_medio_m: float | None = None
+    error_px: float | None = None
+    escala: int | None = None
+    aptitud: str | None = None
+    aptitud_texto: str = ""
     motivos: list[str] = field(default_factory=list)
     puntos: list[Punto] = field(default_factory=list)
     archivos: list[str] = field(default_factory=list)
@@ -200,7 +204,10 @@ def desde_dict(d: dict, codigo: int | None = None) -> Resultado:
     return Resultado(
         estado=str(d.get("estado", "error")), metodo=d.get("metodo"), crs=d.get("crs"),
         geotransform=tuple(float(x) for x in gt) if gt else None,
-        error_medio_m=d.get("error_medio_m"), motivos=[str(m) for m in d.get("motivos") or []],
+        error_medio_m=d.get("error_medio_m"),
+        error_px=None if d.get("error_px") is None else float(d["error_px"]),
+        escala=None if d.get("escala") is None else int(d["escala"]),
+        aptitud=d.get("aptitud"), aptitud_texto=str(d.get("aptitud_texto") or ""), motivos=[str(m) for m in d.get("motivos") or []],
         puntos=puntos, archivos=[str(a) for a in d.get("archivos") or []], entrada=d.get("entrada"),
         ancho=int(d.get("ancho") or 0), alto=int(d.get("alto") or 0),
         segundos=float(d.get("segundos") or 0.0), codigo=codigo)
@@ -258,15 +265,27 @@ def _metros(v: float) -> str:
     return f"{v:,.1f}".replace(",", " ").replace(".", ",") + " m"
 
 
+APTITUDES = {
+    "visualizar": "visualizar",
+    "superponer": "superponer",
+    "verificar": "cumple NMAS; verifica antes de medir",
+}
+
+
 def resumen(res: Resultado) -> list[tuple[str, str]]:
     """Pares (etiqueta, valor) para mostrar un resultado ubicado."""
     usados = sum(p.usado for p in res.puntos)
     filas = [
         ("Método", METODOS.get(res.metodo or "", res.metodo or "—")),
         ("Sistema", res.crs or "—"),
-        ("Error medio", _metros(res.error_medio_m) if res.error_medio_m is not None else "—"),
+        ("Error medio", (_metros(res.error_medio_m) if res.error_medio_m is not None else "—")
+         + (f" ({res.error_px:.1f} px)".replace(".", ",") if res.error_px is not None else "")),
         ("Puntos", f"{usados} usados, {len(res.puntos) - usados} descartados"),
     ]
+    if res.escala:
+        filas.append(("Escala", f"1:{res.escala:,}".replace(",", " ")))
+    if res.aptitud:
+        filas.append(("Sirve para", APTITUDES.get(res.aptitud, res.aptitud)))
     if res.segundos:
         filas.append(("Tiempo", f"{res.segundos:.0f} s"))
     return filas

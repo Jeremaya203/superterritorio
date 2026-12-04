@@ -67,7 +67,7 @@ class PuntoControl:
     valor_mapa: float | tuple[float, float]
     origen: str  # texto que lo produjo
     usado: bool = True
-    residuo: float | None = None  # en unidades del sistema de coordenadas
+    residuo: float | None = None  # en metros
     motivo: str = ""
 
 
@@ -86,3 +86,10 @@ class Resultado:
     alto: int = 0
     textos_leidos: int = 0
     segundos: float = 0.0
+    # Para qué sirve (ver aptitud.py)
+    escala: int | None = None  # denominador de la escala impresa en el mapa
+    pixel_m: float | None = None  # lado de un píxel en el terreno
+    error_px: float | None = None  # error medio de los puntos de control, en píxeles
+    tolerancia_nmas_m: float | None = None
+    aptitud: str | None = None  # "visualizar", "superponer" o "verificar"
+    aptitud_texto: str = ""

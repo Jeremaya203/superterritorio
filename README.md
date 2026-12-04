@@ -87,6 +87,18 @@ Medido con 27 mapas cuya georreferencia verdadera se conoce ([detalle](docs/eval
 - **¿Y con un modelo de visión (VLM)?** Lo medimos: Florence-2, SmolVLM y Qwen3-VL-2B no rescatan mapas y multiplican el tiempo por 10 a 50, así que no se integran ([experimento](docs/experimento-vlm.md)).
 - **Advertencia:** los parámetros se afinaron con este mismo conjunto. Las cifras son optimistas hasta medir con mapas nuevos; si tienes mapas que falla, abre un *issue*.
 
+## Para qué sirve cada resultado
+
+Cada resultado dice para qué sirve, en el reporte, en la interfaz y en el plugin:
+
+| Veredicto | Cuándo | Qué significa |
+|---|---|---|
+| **Para visualizar** | Ubicado por topónimos, o con cuadrícula pero sus puntos de control no cumplen la norma NMAS a la escala impresa | Sirve para ver dónde queda y superponerlo; no para medir |
+| **Para superponer** | Con cuadrícula, pero el mapa no muestra su escala | Error de pocos píxeles; no hay escala contra la cual aplicar una norma |
+| **Cumple NMAS · verifica antes de medir** | Con cuadrícula, escala impresa leída, y el 90 % de los puntos de control dentro de la tolerancia NMAS (0,5 mm a la escala del mapa) | Condición necesaria, no garantía |
+
+La herramienta solo conoce el error de sus propios puntos de control, y ese error es optimista: no ve el datum ni la deformación del papel. Por eso nunca dice «apto para medir». En la evaluación, 7 hojas USGS dieron «cumple NMAS» y, frente a la georreferencia verdadera, 6 de ellas cumplían de verdad; la séptima (u02) no.
+
 ## Límites, dichos de frente
 
 - **Solo transformaciones afines.** Un mapa muy deformado (papel arrugado, fotocopia torcida) necesita más puntos y una transformación polinómica; los residuos del reporte lo delatan.

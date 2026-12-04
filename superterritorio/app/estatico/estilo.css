@@ -341,3 +341,8 @@ body[data-fase="resultado"] .pie { padding: 4px 10px; border-radius: 8px; backgr
 /* abstención: el mapa base sigue en segundo plano */
 body.abstencion .leaflet-tile-pane { filter: grayscale(1) brightness(.62) contrast(1.15) sepia(.35) hue-rotate(225deg) saturate(1.6); opacity: .55; }
 body.abstencion .velo { opacity: 1; }
+
+/* Para qué sirve: el veredicto va primero; el borde con la marca solo si cumple NMAS */
+.aptitud__veredicto { margin: .35rem 0 .25rem; font-family: var(--serif); font-size: 1.25rem; line-height: 1.15; }
+.aptitud__texto { margin: 0; font-size: .86rem; line-height: 1.45; color: var(--texto-suave); }
+.aptitud[data-aptitud="verificar"] .aptitud__veredicto { color: var(--acento-texto, #FDBA74); }

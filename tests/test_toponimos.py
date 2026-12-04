@@ -82,3 +82,26 @@ def test_anclaje_usa_el_simbolo_a_la_izquierda():
     # sin símbolo: el centro del nombre
     vacia = np.full((120, 400, 3), 240, np.uint8)
     assert anclaje(vacia, t) == t.centro
+
+
+def test_ajuste_fino_descarta_un_nombre_corrido(monkeypatch):
+    """Un nombre cuyo símbolo no se halló (60 px corrido) no debe sesgar la ubicación."""
+    monkeypatch.setattr(toponimos, "nomenclator", lambda pais: _indice())
+    x0, y0 = A_MERC.transform(-75.0, 5.2)
+    s = 70.0
+    a, b, tx, ty = s, 0.0, x0, y0
+    textos = []
+    for n, (lon, lat) in LUGARES.items():
+        x, y = A_MERC.transform(lon, lat)
+        c, f = (x - tx) / a, (ty - y) / a
+        if n == "Girardot":
+            c += 60
+        textos.append(Texto(n, ((c - 40, f - 10), (c + 40, f - 10), (c + 40, f + 10), (c - 40, f + 10)), 0.95))
+    res = ubicar_imagen(np.zeros((ALTO, ANCHO, 3), np.uint8), textos=textos, pais="CO")
+    assert res.estado == "ubicado"
+    usados = {p.origen for p in res.puntos if p.usado}
+    assert "Girardot" not in usados and len(usados) == len(LUGARES) - 1
+    cx, cy = ANCHO / 2, ALTO / 2
+    xe = res.geotransform[0] + cx * res.geotransform[1] + cy * res.geotransform[2]
+    ye = res.geotransform[3] + cx * res.geotransform[4] + cy * res.geotransform[5]
+    assert np.hypot(xe - (x0 + cx * s), ye - (y0 - cy * s)) / s < 2

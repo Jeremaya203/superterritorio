@@ -29,6 +29,7 @@ from .modelos import PuntoControl, Texto
 
 URL_GEONAMES = "https://download.geonames.org/export/dump/{nombre}.zip"
 MIN_COINCIDENCIAS = 4
+TOLERANCIA_FINA_MIN_PX = 10.0  # piso del ajuste fino: el ruido normal de anclaje es de pocos píxeles
 MAX_CANDIDATOS = 8
 MAX_GIRO_GRADOS = 20
 DISPERSION_MIN = 0.3  # los topónimos usados deben abarcar al menos esta fracción del ancho y del alto
@@ -266,6 +267,29 @@ def _ransac_similitud(px, cand, ancho, alto, tol_px, semilla):
         if nuevos == elegidos or sum(e is not None for e in nuevos) < MIN_COINCIDENCIAS:
             break
         elegidos = nuevos
+
+    # Ajuste fino: la tolerancia de búsqueda es amplia (para hallar la ubicación), pero un
+    # nombre cuyo símbolo no se halló queda decenas de píxeles corrido, y por mínimos
+    # cuadrados arrastra el ajuste. Se saca el peor punto, se reajusta sin él y, si queda
+    # lejos de lo que predicen los demás (más de 3 veces su residuo típico), se descarta.
+    elegidos = list(elegidos)
+    while True:
+        idx = [k for k, e in enumerate(elegidos) if e is not None]
+        if len(idx) <= MIN_COINCIDENCIAS:
+            break
+        geo = np.array([cand[k][elegidos[k]] for k in idx])
+        d, _ = _distancias(p, px, planos)
+        res = np.array([d[planos.inicio[k] + elegidos[k]] for k in idx])
+        peor = int(np.argmax(res))
+        resto = [m for m in range(len(idx)) if m != peor]
+        q = _similitud(px[[idx[m] for m in resto]], geo[resto])
+        dq, _ = _distancias(q, px, planos)
+        res_resto = np.array([dq[planos.inicio[idx[m]] + elegidos[idx[m]]] for m in resto])
+        res_peor = dq[planos.inicio[idx[peor]] + elegidos[idx[peor]]]
+        if res_peor <= max(TOLERANCIA_FINA_MIN_PX, 3.0 * float(np.median(res_resto))):
+            break
+        elegidos[idx[peor]] = None
+        p = q
 
     idx = [k for k, e in enumerate(elegidos) if e is not None]
     if len(idx) < MIN_COINCIDENCIAS:

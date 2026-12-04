@@ -1,4 +1,4 @@
-# Evaluación (2026-12-03)
+# Evaluación (2026-12-04)
 
 27 mapas con georreferencia verdadera conocida: 10 hojas topográficas históricas del USGS
 (dominio público; 5 de Puerto Rico, con topónimos en español), 12 mapas sintéticos de Colombia
@@ -9,10 +9,22 @@ El error se mide así: se transforma una malla de 5 × 5 píxeles con la georref
 con la verdadera, y se toma la mediana de las distancias geodésicas. Una abstención no cuenta
 como error, pero tampoco como acierto.
 
+**Cambio del 2026-12-04, ajuste fino por topónimos:** cuando un nombre no tiene su símbolo
+bien localizado (por ejemplo, el punto de la ciudad toca un río), queda decenas de píxeles corrido.
+Ahora se saca el peor punto, se reajusta sin él y se descarta si cae a más de 3 veces el residuo
+típico de los demás. Con eso el error mediano por topónimos bajó en s10 de 3,7 km a 7 m, en s11 de
+1,4 km a 294 m y en los pantallazos de OpenStreetMap de 316–466 m a 32–181 m; los mapas con
+cuadrícula no cambian. El umbral (3 veces y un piso de 10 px) se fijó de antemano, no se afinó.
+
 **Advertencia honesta:** los parámetros de la herramienta se ajustaron mirando este mismo
 conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para afinarla.
 
 ## PP-OCRv5 (motor por defecto)
+
+- Mapas: 27 · ubicados: 25 · abstenciones: 2
+- Ubicados con error mediano ≤ 10 píxeles: 24
+- Error mediano (mediana entre mapas ubicados): 120.7 m
+- Tiempo mediano por mapa: 2.7 s
 
 | id | tipo | variante | estado | método | puntos | error mediano | error máx. | px | s |
 |---|---|---|---|---|---|---|---|---|---|
@@ -20,10 +32,10 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 | u02 | usgs | topo-historico-1:30000 | ubicado | cuadricula-geografica | 14 | 25.2 m | 28.2 m | 9.1 | 12.2 |
 | u03 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 15 | 6.4 m | 14.8 m | 2.3 | 17.4 |
 | u04 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 15 | 6.8 m | 9.9 m | 2.5 | 17.9 |
-| u05 | usgs | topo-historico-1:25000 | ubicado | cuadricula-geografica | 12 | 20.6 m | 33.6 m | 7.3 | 12.4 |
+| u05 | usgs | topo-historico-1:25000 | ubicado | cuadricula-geografica | 12 | 20.6 m | 33.6 m | 7.3 | 12.3 |
 | u06 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 13 | 9.3 m | 16.4 m | 3.4 | 27.3 |
 | u07 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 15 | 3.4 m | 10.5 m | 1.2 | 27.1 |
-| u08 | usgs | topo-historico-1:62500 | ubicado | cuadricula-geografica | 12 | 15.0 m | 38.8 m | 2.7 | 21.4 |
+| u08 | usgs | topo-historico-1:62500 | ubicado | cuadricula-geografica | 12 | 15.0 m | 38.8 m | 2.7 | 21.3 |
 | u09 | usgs | topo-historico-1:125000 | ubicado | cuadricula-geografica | 9 | 79.9 m | 213.2 m | 7.4 | 15.4 |
 | u10 | usgs | topo-historico-1:250000 | ubicado | cuadricula-geografica | 19 | 400.0 m | 1189.4 m | 12.2 | 22.9 |
 | s01 | sintetico | a-geografica-dms | ubicado | cuadricula-geografica | 20 | 318.5 m | 381.5 m | 3.9 | 2.2 |
@@ -36,15 +48,42 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 | s07 | sintetico | c-utm18n | ubicado | cuadricula-plana | 27 | 157.5 m | 400.5 m | 1.9 | 2.4 |
 | s08 | sintetico | c-utm18n | ubicado | cuadricula-plana | 25 | 218.7 m | 392.6 m | 2.7 | 2.2 |
 | s09 | sintetico | d-sin-cuadricula | ubicado | toponimos | 13 | 15.8 m | 43.1 m | 0.1 | 2.4 |
-| s10 | sintetico | d-sin-cuadricula-pantallazo | ubicado | toponimos | 17 | 3731.2 m | 7196.6 m | 16.5 | 1.7 |
-| s11 | sintetico | d-sin-cuadricula | ubicado | toponimos | 18 | 1391.6 m | 2489.6 m | 11.1 | 2.1 |
+| s10 | sintetico | d-sin-cuadricula-pantallazo | ubicado | toponimos | 14 | 6.8 m | 9.7 m | 0.0 | 1.7 |
+| s11 | sintetico | d-sin-cuadricula | ubicado | toponimos | 16 | 293.8 m | 930.8 m | 2.4 | 2.1 |
 | o01 | osm | ciudad | abstencion | — | 0 | — m | — m | — | 0.6 |
 | o02 | osm | ciudad-pantallazo | abstencion | — | 0 | — m | — m | — | 0.4 |
-| o03 | osm | regional | ubicado | toponimos | 47 | 315.8 m | 605.8 m | 2.1 | 1.5 |
-| o04 | osm | regional-pantallazo | ubicado | toponimos | 40 | 466.0 m | 979.0 m | 1.5 | 1.2 |
-| o05 | osm | regional | ubicado | toponimos | 31 | 452.2 m | 758.2 m | 5.9 | 0.8 |
+| o03 | osm | regional | ubicado | toponimos | 43 | 144.0 m | 259.6 m | 0.9 | 1.5 |
+| o04 | osm | regional-pantallazo | ubicado | toponimos | 38 | 180.9 m | 334.5 m | 0.6 | 1.2 |
+| o05 | osm | regional | ubicado | toponimos | 24 | 32.3 m | 51.0 m | 0.4 | 0.8 |
+
+## Motivos de abstención y advertencias
+
+- **u09**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **u10**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s01**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s02**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s03**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s04**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s05**: Sistema de coordenadas: EPSG:9377 (el mapa nombra el origen nacional (CTM12)).
+- **s12**: Sistema de coordenadas: EPSG:9377 (el mapa nombra el origen nacional (CTM12)).
+- **s06**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (1 etiquetas leídas). / Sistema de coordenadas: EPSG:9377 (el mapa nombra el origen nacional (CTM12)).
+- **s07**: Sistema de coordenadas: EPSG:32618 (UTM zona 18 N, WGS 84 (datum asumido si no se nombra)).
+- **s08**: Sistema de coordenadas: EPSG:32618 (UTM zona 18 N, WGS 84 (datum asumido si no se nombra)).
+- **s09**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **s10**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **s11**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o01**: Los 4 topónimos que coinciden están amontonados en una parte pequeña de la imagen (54 × 292 px): no alcanzan para ubicar el mapa entero sin arriesgarse.
+- **o02**: Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **o03**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o04**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o05**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
 
 ## Tesseract (comparación)
+
+- Mapas: 27 · ubicados: 13 · abstenciones: 14
+- Ubicados con error mediano ≤ 10 píxeles: 13
+- Error mediano (mediana entre mapas ubicados): 228.0 m
+- Tiempo mediano por mapa: 2.5 s
 
 | id | tipo | variante | estado | método | puntos | error mediano | error máx. | px | s |
 |---|---|---|---|---|---|---|---|---|---|
@@ -52,7 +91,7 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 | u02 | usgs | topo-historico-1:30000 | abstencion | — | 0 | — m | — m | — | 43.1 |
 | u03 | usgs | topo-historico-1:20000 | abstencion | — | 0 | — m | — m | — | 42.9 |
 | u04 | usgs | topo-historico-1:20000 | abstencion | — | 0 | — m | — m | — | 20.5 |
-| u05 | usgs | topo-historico-1:25000 | abstencion | — | 0 | — m | — m | — | 53.4 |
+| u05 | usgs | topo-historico-1:25000 | abstencion | — | 0 | — m | — m | — | 53.3 |
 | u06 | usgs | topo-historico-1:24000 | abstencion | — | 0 | — m | — m | — | 29.3 |
 | u07 | usgs | topo-historico-1:24000 | abstencion | — | 0 | — m | — m | — | 26.4 |
 | u08 | usgs | topo-historico-1:62500 | ubicado | cuadricula-geografica | 9 | 51.5 m | 149.0 m | 9.4 | 50.6 |
@@ -62,16 +101,44 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 | s02 | sintetico | a-geografica-dms-espaciada | ubicado | cuadricula-geografica | 15 | 524.7 m | 1040.0 m | 5.9 | 2.1 |
 | s03 | sintetico | a-geografica-decimal | ubicado | cuadricula-geografica | 18 | 258.1 m | 294.5 m | 2.7 | 2.7 |
 | s04 | sintetico | a-geografica-dms-oeste | ubicado | cuadricula-geografica | 19 | 323.8 m | 336.4 m | 2.9 | 2.2 |
-| s05 | sintetico | b-plana-9377 | ubicado | toponimos | 7 | 3789.8 m | 7321.6 m | 34.4 | 3.1 |
-| s12 | sintetico | b-plana-9377-pdf | ubicado | toponimos | 6 | 2937.7 m | 6189.8 m | 26.6 | 2.5 |
-| s06 | sintetico | b-plana-9377 | ubicado | toponimos | 6 | 1058.7 m | 2104.3 m | 8.5 | 2.4 |
-| s07 | sintetico | c-utm18n | ubicado | toponimos | 11 | 776.8 m | 1251.7 m | 9.6 | 2.0 |
+| s05 | sintetico | b-plana-9377 | abstencion | — | 0 | — m | — m | — | 3.0 |
+| s12 | sintetico | b-plana-9377-pdf | abstencion | — | 0 | — m | — m | — | 2.5 |
+| s06 | sintetico | b-plana-9377 | ubicado | toponimos | 5 | 347.2 m | 949.6 m | 2.8 | 2.4 |
+| s07 | sintetico | c-utm18n | ubicado | toponimos | 9 | 210.7 m | 411.6 m | 2.6 | 2.0 |
 | s08 | sintetico | c-utm18n | abstencion | — | 0 | — m | — m | — | 1.9 |
-| s09 | sintetico | d-sin-cuadricula | ubicado | toponimos | 12 | 307.6 m | 564.9 m | 2.6 | 1.7 |
-| s10 | sintetico | d-sin-cuadricula-pantallazo | ubicado | toponimos | 10 | 3848.5 m | 6962.2 m | 17.1 | 1.5 |
-| s11 | sintetico | d-sin-cuadricula | ubicado | toponimos | 8 | 2328.5 m | 4012.3 m | 18.6 | 2.5 |
+| s09 | sintetico | d-sin-cuadricula | ubicado | toponimos | 11 | 17.0 m | 50.8 m | 0.1 | 1.7 |
+| s10 | sintetico | d-sin-cuadricula-pantallazo | ubicado | toponimos | 6 | 12.8 m | 25.2 m | 0.1 | 1.5 |
+| s11 | sintetico | d-sin-cuadricula | ubicado | toponimos | 7 | 268.3 m | 944.8 m | 2.1 | 2.5 |
 | o01 | osm | ciudad | abstencion | — | 0 | — m | — m | — | 1.5 |
 | o02 | osm | ciudad-pantallazo | abstencion | — | 0 | — m | — m | — | 1.3 |
 | o03 | osm | regional | abstencion | — | 0 | — m | — m | — | 1.1 |
-| o04 | osm | regional-pantallazo | ubicado | toponimos | 9 | 2074.5 m | 4671.6 m | 6.8 | 1.2 |
+| o04 | osm | regional-pantallazo | ubicado | toponimos | 8 | 304.3 m | 498.3 m | 1.0 | 1.2 |
 | o05 | osm | regional | ubicado | toponimos | 11 | 119.7 m | 219.6 m | 1.6 | 1.1 |
+
+## Motivos de abstención y advertencias
+
+- **u02**: Cuadrícula geográfica: los valores no siguen un intervalo regular; parecen números sueltos y no una cuadrícula. / Solo 2 textos coinciden con lugares conocidos; se necesitan 4.
+- **u03**: Cuadrícula geográfica: los valores no siguen un intervalo regular; parecen números sueltos y no una cuadrícula. / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **u04**: Cuadrícula geográfica: el eje Y tiene menos de 3 etiquetas coherentes, incluidas las marcas de minutos. / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **u05**: Cuadrícula geográfica: el eje X tiene menos de 3 etiquetas coherentes, incluidas las marcas de minutos. / Solo 0 textos coinciden con lugares conocidos; se necesitan 4.
+- **u06**: Cuadrícula geográfica: las escalas de los dos ejes no concuerdan (razón 3.79); probablemente se mezclaron números que no son coordenadas. / Cuadrícula plana: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (6 etiquetas leídas). / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **u07**: Cuadrícula geográfica: los valores no siguen un intervalo regular; parecen números sueltos y no una cuadrícula. / Cuadrícula plana: no hay al menos 3 etiquetas coherentes en Y (latitud/norte) (7 etiquetas leídas). / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **u09**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (1 etiquetas leídas). / Cuadrícula plana: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (7 etiquetas leídas). / Solo 2 textos coinciden con lugares conocidos; se necesitan 4.
+- **u10**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en Y (latitud/norte) (7 etiquetas leídas). / Cuadrícula plana: no hay al menos 3 etiquetas coherentes en Y (latitud/norte) (8 etiquetas leídas). / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **s01**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s02**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s03**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s04**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
+- **s05**: Cuadrícula plana: las escalas de los dos ejes no concuerdan (razón 0.06); probablemente se mezclaron números que no son coordenadas. / Los 4 topónimos que coinciden están amontonados en una parte pequeña de la imagen (578 × 589 px): no alcanzan para ubicar el mapa entero sin arriesgarse.
+- **s12**: Cuadrícula plana: las escalas de los dos ejes no concuerdan (razón 0.06); probablemente se mezclaron números que no son coordenadas. / Los 4 topónimos que coinciden están amontonados en una parte pequeña de la imagen (693 × 525 px): no alcanzan para ubicar el mapa entero sin arriesgarse.
+- **s06**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **s07**: Cuadrícula plana: las escalas de los dos ejes no concuerdan (razón 0.05); probablemente se mezclaron números que no son coordenadas. / Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **s08**: Cuadrícula plana: las escalas de los dos ejes no concuerdan (razón 0.10); probablemente se mezclaron números que no son coordenadas. / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **s09**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **s10**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **s11**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o01**: Solo 0 textos coinciden con lugares conocidos; se necesitan 4.
+- **o02**: Solo 3 textos coinciden con lugares conocidos; se necesitan 4.
+- **o03**: Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **o04**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o05**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.

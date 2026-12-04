@@ -77,11 +77,12 @@ Medido con 27 mapas cuya georreferencia verdadera se conoce ([detalle](docs/eval
 | Conjunto | Mapas | Ubicados | Error mediano | Ubicaciones falsas |
 |---|---|---|---|---|
 | Hojas topográficas históricas del USGS (5 de Puerto Rico, con topónimos en español) | 10 | 10 | 3 px · 12 m | 0 |
-| Mapas sintéticos de Colombia (cuadrícula geográfica, CTM12, UTM, solo topónimos, PDF, girados) | 12 | 12 | 4 px | 0 |
-| Pantallazos de OpenStreetMap de Colombia | 5 | 3 | 2 px | 0 |
+| Mapas sintéticos de Colombia (cuadrícula geográfica, CTM12, UTM, solo topónimos, PDF, girados) | 12 | 12 | 3 px | 0 |
+| Pantallazos de OpenStreetMap de Colombia | 5 | 3 | 1 px | 0 |
 
 - Las 2 abstenciones son mapas de ciudad: sus etiquetas son barrios que no están en GeoNames. Abstenerse ahí es lo correcto.
-- Con Tesseract en lugar de PP-OCRv5 se ubican 15 de 27 (2 de 10 hojas USGS). El OCR pequeño hace la diferencia.
+- Con Tesseract en lugar de PP-OCRv5 se ubican 13 de 27 (2 de 10 hojas USGS). El OCR pequeño hace la diferencia.
+- Por topónimos, el error mediano va de 7 m a 294 m en los sintéticos y de 32 m a 181 m en los pantallazos de OpenStreetMap: un nombre cuyo símbolo no se encuentra se descarta en un ajuste fino en vez de arrastrar la ubicación.
 - Tiempo en CPU de portátil: unos 2 s por mapa de tamaño pantalla y unos 18 s por hoja escaneada de 6000 px.
 - **¿Y con un modelo de visión (VLM)?** Lo medimos: Florence-2, SmolVLM y Qwen3-VL-2B no rescatan mapas y multiplican el tiempo por 10 a 50, así que no se integran ([experimento](docs/experimento-vlm.md)).
 - **Advertencia:** los parámetros se afinaron con este mismo conjunto. Las cifras son optimistas hasta medir con mapas nuevos; si tienes mapas que falla, abre un *issue*.

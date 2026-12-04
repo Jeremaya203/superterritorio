@@ -307,6 +307,12 @@ body[data-fase="inicio"] .leaflet-control-zoom, body[data-fase="proceso"] .leafl
 .arrastre p { font-family: var(--serif); font-size: 2.2rem; line-height: 1.1; }
 body.arrastrando .arrastre { opacity: 1; }
 
+/* ---------- Provident (una línea, sin precios) */
+.provident p { margin: 0 0 .4rem; font-size: .85rem; color: var(--texto-suave); line-height: 1.45; }
+.provident a { color: var(--texto); }
+.enlace-cta { font-family: "Courier Prime", monospace; font-size: .8rem; letter-spacing: .04em; color: var(--acento-texto) !important; text-decoration: none; }
+.enlace-cta:hover { text-decoration: underline; text-underline-offset: 4px; }
+
 /* ---------- pie */
 .pie {
   position: fixed; left: 18px; bottom: 14px; z-index: 5; margin: 0;

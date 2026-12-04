@@ -152,6 +152,7 @@ Verde: usado en el ajuste. Rojo: descartado, con su motivo en la tabla. Los resi
 <table><tr><th>Texto leído</th><th>Eje</th><th>Valor</th><th>Píxel (col, fila)</th><th>Residuo</th><th>¿Usado?</th></tr>
 {''.join(filas)}</table>
 <p class="nota">Generado por superterritorio. Lo que se afirma se puede verificar: cada punto viene de un texto visible en la imagen.</p>
+<p class="nota">superterritorio es abierto; lo hizo Fabián Orlando López Cruz, creador de <a href="https://provident-ia.com">Provident.ia</a>. ¿Tu empresa tiene planos o datos sin ubicar? <a href="https://provident-ia.com/inteligencia-de-datos.html">Pide un diagnóstico</a>.</p>
 </body></html>"""
 
 

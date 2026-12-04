@@ -97,6 +97,8 @@ Cada resultado dice para qué sirve, en el reporte, en la interfaz y en el plugi
 | **Para superponer** | Con cuadrícula, pero el mapa no muestra su escala | Error de pocos píxeles; no hay escala contra la cual aplicar una norma |
 | **Cumple NMAS · verifica antes de medir** | Con cuadrícula, escala impresa leída, y el 90 % de los puntos de control dentro de la tolerancia NMAS (0,5 mm a la escala del mapa) | Condición necesaria, no garantía |
 
+**Cuando la máquina no puede sola, pregunta.** Si no leyó la escala, si el mapa no nombra su datum, si la cuadrícula plana no dice su sistema o si los topónimos no alcanzan, el resultado pide solo ese dato. En la interfaz y en el plugin aparece el bloque «Ayúdame a afinar» y se vuelve a ubicar sin releer el mapa; también puedes descartar una lectura mala con un clic. En la línea de comandos: `--escala 1:25000`, `--datum magna` (o `nad27`, `bogota`, `wgs84`, `nad83`, `puerto-rico`, o un EPSG geográfico), `--crs EPSG:9377`, `--pais CO` y `--excluir "TEXTO@COL,FILA"`. Lo que indicas queda anotado en el reporte como indicado por ti.
+
 La herramienta solo conoce el error de sus propios puntos de control, y ese error es optimista: no ve el datum ni la deformación del papel. Por eso nunca dice «apto para medir». En la evaluación, 7 hojas USGS dieron «cumple NMAS» y, frente a la georreferencia verdadera, 6 de ellas cumplían de verdad; la séptima (u02) no.
 
 ## Límites, dichos de frente

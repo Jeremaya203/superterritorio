@@ -89,6 +89,38 @@ def test_comando_pdf_lleva_pagina_y_dpi():
     assert cmd[-4:] == ["--pagina", "2", "--dpi", "250"]
 
 
+def test_comando_con_ayuda_humana():
+    o = nucleo.Opciones(pais="co", crs="EPSG:3116")
+    h = nucleo.Ayuda(escala=250000, datum="nad27", crs="9377", pais="pe",
+                     excluir=[("-74°05'", 1520.04, 88.0), ("Bogotá", 10, 20)])
+    cmd = nucleo.construir_comando("st", "mapa.jpg", "s", o, h)
+    assert cmd[cmd.index("--escala") + 1] == "250000"
+    assert cmd[cmd.index("--datum") + 1] == "nad27"
+    assert cmd[cmd.index("--crs") + 1] == "EPSG:9377" and cmd.count("--crs") == 1  # la ayuda manda
+    assert cmd[cmd.index("--pais") + 1] == "PE" and cmd.count("--pais") == 1
+    assert "--excluir=-74°05'@1520.0,88.0" in cmd and "--excluir=Bogotá@10.0,20.0" in cmd
+    assert nucleo.construir_comando("st", "m.png", "s", ayuda=nucleo.Ayuda(datum="4686"))[-2:] == \
+        ["--datum", "EPSG:4686"]
+    assert "--escala" not in nucleo.construir_comando("st", "m.png", "s", o, nucleo.Ayuda())
+
+
+def test_combinar_ayuda_conserva_y_acumula():
+    a = nucleo.combinar(None, nucleo.Ayuda(escala=25000, excluir=[("x", 1.0, 2.0)]))
+    b = nucleo.combinar(a, nucleo.Ayuda(datum="magna", excluir=[("x", 1.0, 2.0), ("y", 3.0, 4.0)]))
+    assert b.escala == 25000 and b.datum == "magna" and b.excluir == [("x", 1.0, 2.0), ("y", 3.0, 4.0)]
+    assert nucleo.Ayuda().vacia() and not b.vacia()
+
+
+def test_cli_con_ayuda_acepta_el_comando(tmp_path):
+    """El comando que arma el plugin lo entiende el CLI real (sin llegar a leer el mapa)."""
+    pytest.importorskip("pyproj")
+    from superterritorio.cli import main
+
+    cmd = nucleo.construir_comando("st", str(tmp_path / "no.png"), str(tmp_path),
+                                   ayuda=nucleo.Ayuda(escala=25000, datum="nad27", excluir=[("-74°", 1, 2)]))
+    assert main(cmd[1:]) == 1  # el mapa no existe, pero los argumentos se aceptan
+
+
 def test_ruta_de_capa_gdal():
     assert nucleo.ruta_de_capa("/d/mapa.tif|layername=x") == "/d/mapa.tif"
     assert nucleo.admitido("a.JPG") and nucleo.admitido("b.pdf") and not nucleo.admitido("c.shp")
@@ -129,6 +161,23 @@ def test_interpretar_abstencion_y_sugerencias():
     assert r.estado == "abstencion" and not r.ubicado
     s = " ".join(nucleo.sugerencias(r, nucleo.Opciones(), "plano.pdf"))
     assert "CRS" in s and "país" in s and "dpi" in s
+
+
+def test_interpretar_preguntas_e_indicado():
+    d = {**UBICADO, "preguntas": ["escala", "datum", "otra"],
+         "indicado": ["escala 1:250 000 (indicada por ti)", "datum NAD27 (indicado por ti)",
+                      "2 textos descartados por ti"]}
+    r = nucleo.interpretar_salida(json.dumps(d, ensure_ascii=False), 0)
+    assert r.preguntas == ["escala", "datum"]
+    assert nucleo.texto_indicado(r) == "escala 1:250 000 · datum NAD27 · 2 textos descartados"
+    assert nucleo.desde_dict(UBICADO).preguntas == [] and nucleo.texto_indicado(nucleo.desde_dict(UBICADO)) == ""
+
+
+def test_sugerencias_no_repiten_lo_que_se_pregunta():
+    d = {"estado": "abstencion", "preguntas": ["crs", "pais"],
+         "motivos": ["Coordenadas planas sin sistema. Indica el sistema con --crs."]}
+    s = " ".join(nucleo.sugerencias(nucleo.desde_dict(d), nucleo.Opciones()))
+    assert "CRS" not in s and "país" not in s and "Georreferenciador" in s
 
 
 def test_interpretar_salida_ilegible():

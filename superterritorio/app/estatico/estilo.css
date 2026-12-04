@@ -206,11 +206,16 @@ input.mono { font-family: var(--mono); }
 /* ---------- panel de resultado */
 body[data-fase="resultado"] main { place-items: stretch end; padding: 84px 18px 56px; }
 .panel {
-  width: min(400px, 100%); max-height: 100%; overflow: auto; padding: 24px 24px 18px;
-  display: flex; flex-direction: column; gap: 1.1rem; animation: entrar .55s var(--suave) both;
+  width: min(400px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  animation: entrar .55s var(--suave) both;
+}
+/* el contenido se desplaza dentro; el borde con degradado de la tarjeta queda quieto */
+.panel__cuerpo {
+  min-height: 0; overflow: auto; padding: 24px 24px 18px; border-radius: inherit;
+  display: flex; flex-direction: column; gap: 1.1rem;
   scrollbar-width: thin; scrollbar-color: rgba(246, 242, 251, .25) transparent;
 }
-.panel > * { flex-shrink: 0; }
+.panel__cuerpo > * { flex-shrink: 0; }
 @keyframes entrar { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
 .panel__cabeza .etiqueta { display: inline-flex; align-items: center; gap: .45rem; }
 .panel__cabeza .etiqueta::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 3px rgba(34, 197, 94, .2); }
@@ -232,10 +237,11 @@ body[data-fase="resultado"] main { place-items: stretch end; padding: 84px 18px 
 .control .etiqueta { margin: 0; }
 output { font-size: .85rem; color: var(--texto-suave); }
 input[type="range"] { width: 100%; margin: .7rem 0 .4rem; accent-color: var(--acento); height: 22px; cursor: pointer; }
-.leyenda { margin: .2rem 0 0; font-size: .84rem; color: var(--texto-suave); display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.leyenda { margin: .2rem 0 0; font-size: .84rem; color: var(--texto-suave); display: flex; align-items: center; gap: .3rem .9rem; flex-wrap: wrap; }
+.leyenda > span { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
 .punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 2px solid var(--campo-hondo); }
 .punto--usado { background: var(--verde); box-shadow: 0 0 0 1.5px var(--verde); }
-.punto--descartado { background: var(--rojo); box-shadow: 0 0 0 1.5px var(--rojo); margin-left: .6rem; }
+.punto--descartado { background: var(--rojo); box-shadow: 0 0 0 1.5px var(--rojo); }
 
 .lista { margin: 0; padding: 0; list-style: none; display: grid; gap: .55rem; font-size: .9rem; color: var(--texto-suave); }
 .lista li { padding-left: 1rem; position: relative; text-wrap: pretty; }
@@ -320,9 +326,10 @@ body[data-fase="resultado"] .pie { padding: 4px 10px; border-radius: 8px; backgr
   .bajada { font-size: .95rem; }
   body[data-fase="resultado"] main { place-items: end stretch; padding: 0; }
   .panel {
-    width: 100%; max-height: 56vh; border-radius: 20px 20px 0 0; padding: 18px 18px 14px;
+    width: 100%; max-height: 56vh; border-radius: 20px 20px 0 0;
     animation-name: subir;
   }
+  .panel__cuerpo { padding: 18px 18px 14px; }
   .panel::after { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 4px; background: rgba(246, 242, 251, .3); }
   @keyframes subir { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
   .pie { left: 12px; right: 12px; max-width: none; bottom: 26px; font-size: .72rem; }
@@ -346,3 +353,49 @@ body.abstencion .velo { opacity: 1; }
 .aptitud__veredicto { margin: .35rem 0 .25rem; font-family: var(--serif); font-size: 1.25rem; line-height: 1.15; }
 .aptitud__texto { margin: 0; font-size: .86rem; line-height: 1.45; color: var(--texto-suave); }
 .aptitud[data-aptitud="verificar"] .aptitud__veredicto { color: var(--acento-texto, #FDBA74); }
+
+/* ---------- ayuda humana: «Indicado por ti» y «Ayúdame a afinar» */
+.indicado { margin: -.2rem 0 0; font-size: .84rem; line-height: 1.45; color: var(--texto-suave); text-wrap: pretty; }
+.indicado strong { font-weight: 500; color: var(--texto); }
+.afinar__bajada { margin: 0 0 .8rem; font-size: .88rem; line-height: 1.45; color: var(--texto-suave); text-wrap: pretty; }
+.afinar__campos { display: grid; gap: .85rem; }
+.afinar__escala { display: flex; align-items: center; gap: .45rem; }
+.afinar__escala > span { font-size: 1rem; color: var(--texto-suave); }
+.afinar input[aria-invalid="true"], .afinar select[aria-invalid="true"] { border-color: var(--rojo); }
+.afinar #af-datum-epsg { margin-top: .35rem; }
+.afinar__descartes { margin: .85rem 0 0; font-size: .86rem; line-height: 1.45; color: var(--texto-suave); }
+.enlace-boton {
+  font: inherit; color: var(--acento-texto); background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.enlace-boton:hover { color: #FED7AA; }
+.aviso--panel { margin: .85rem 0 0; font-size: .86rem; }
+.afinar__accion { display: flex; flex-direction: column; align-items: flex-start; gap: .55rem; margin-top: 1rem; }
+.afinar__accion .boton:disabled { opacity: .6; cursor: progress; transform: none; box-shadow: none; }
+.afinar__estado { margin: 0; font-size: .84rem; line-height: 1.4; color: var(--texto-suave); }
+.afinar__estado:empty { display: none; }
+.afinar[aria-busy="true"] .afinar__estado::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin-right: .45rem; border-radius: 50%;
+  background: var(--acento); vertical-align: 1px; animation: latido 1.1s ease-in-out infinite;
+}
+
+/* descartado por ti: hueco y tachado, distinto del rojo de la herramienta */
+.punto--tuyo { background: transparent; border: 1.5px dashed var(--texto); box-shadow: none; }
+.leyenda--nota { font-size: .78rem; color: var(--texto-tenue); margin-top: .35rem; }
+.tabla tbody tr { cursor: pointer; }
+.tabla td:last-child { width: 2rem; padding: .2rem .4rem; text-align: right; }
+.tabla tr.tuyo td:not(:last-child) { text-decoration: line-through; text-decoration-color: rgba(246, 242, 251, .6); color: var(--texto-tenue); }
+.tabla tr.tuyo td:first-child::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--texto); }
+.descartar {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; cursor: pointer;
+  border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--texto-tenue);
+  transition: color .15s, border-color .15s, background .15s;
+}
+.descartar svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.tabla tbody tr:hover .descartar, .descartar:focus-visible { color: var(--texto); border-color: var(--linea); }
+.tabla tbody tr .descartar[aria-pressed="true"] { color: var(--campo-hondo); background: var(--texto); border-color: var(--texto); }
+.descartar .recuperar, .descartar[aria-pressed="true"] .quitar { display: none; }
+.descartar[aria-pressed="true"] .recuperar { display: block; }
+.st-tip .tip-accion { display: block; font-family: var(--sans); font-size: .72rem; color: var(--acento-texto); margin-top: .15rem; }
+.leaflet-interactive { cursor: pointer; }
+.afinar__bajada[hidden] + .afinar__campos + .afinar__descartes { margin-top: 0; }

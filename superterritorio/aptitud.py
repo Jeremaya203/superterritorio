@@ -80,9 +80,14 @@ def tolerancia_nmas_m(denominador: int) -> float:
     return mm / 1000 * denominador
 
 
-def evaluar(res: Resultado, textos: list[Texto]) -> None:
-    """Completa escala, error en píxeles, tolerancia NMAS y aptitud del resultado."""
-    res.escala = escala(textos)
+def evaluar(res: Resultado, textos: list[Texto], escala_indicada: int | None = None) -> None:
+    """Completa escala, error en píxeles, tolerancia NMAS y aptitud del resultado.
+
+    Si la persona indicó la escala, esa manda y queda anotada como suya.
+    """
+    res.escala = escala_indicada or escala(textos)
+    if escala_indicada:
+        res.indicado.append(f"escala 1:{escala_indicada:,} (indicada por ti)".replace(",", " "))
     if res.estado != "ubicado":
         return
     px = tamano_pixel_m(res)

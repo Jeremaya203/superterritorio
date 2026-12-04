@@ -57,3 +57,10 @@ def test_sin_escala_y_toponimos():
     r = _res("toponimos", [200.0, 300.0, 250.0, 100.0], px_m=100)
     aptitud.evaluar(r, [_t("SCALE 1:24 000")])
     assert r.aptitud == "visualizar" and "nombres de lugares" in r.aptitud_texto
+
+
+def test_escala_indicada_manda_y_queda_anotada():
+    r = _res("cuadricula-geografica", [20.0, 30.0, 25.0, 28.0])
+    aptitud.evaluar(r, [_t("SCALE 1:24 000")], escala_indicada=250000)
+    assert r.escala == 250000 and r.aptitud == "verificar"
+    assert r.indicado == ["escala 1:250 000 (indicada por ti)"]

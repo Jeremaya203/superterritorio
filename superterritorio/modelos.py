@@ -93,3 +93,6 @@ class Resultado:
     tolerancia_nmas_m: float | None = None
     aptitud: str | None = None  # "visualizar", "superponer" o "verificar"
     aptitud_texto: str = ""
+    # Ayuda humana: lo que indicó la persona y lo que la herramienta no pudo resolver sola
+    indicado: list[str] = field(default_factory=list)  # p. ej. "escala 1:250 000 (indicada por ti)"
+    preguntas: list[str] = field(default_factory=list)  # "escala", "datum", "crs", "pais"

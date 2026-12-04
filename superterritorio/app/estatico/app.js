@@ -22,6 +22,14 @@
   const marcadores = [];
   let radio = 6;
 
+  // «Ayúdame a afinar»: volver a ubicar el mismo trabajo con lo que indique la persona
+  let trabajo = null;         // id del trabajo mostrado
+  let nombreActual = "";
+  let ultimo = null;          // último resultado mostrado
+  let recalculando = false;
+  const pendientes = new Map(); // índice del punto → [texto, columna, fila], marcados para descartar
+  let filasPuntos = [];
+
   /* ------------------------------------------------------------ mapa base */
   function iniciarMapa() {
     if (!window.L) return;
@@ -218,6 +226,7 @@
       if (j.etapa === "error") { clearInterval(sondeo); falla(j.error); }
       if (j.etapa === "listo") {
         clearInterval(sondeo);
+        trabajo = j.id;
         setTimeout(() => mostrarResultado(j.nombre, j.resultado), 450);
       }
     }, 500);
@@ -232,8 +241,12 @@
   }
 
   /* ------------------------------------------------------------ resultado */
-  function mostrarResultado(nombre, r) {
+  function mostrarResultado(nombre, r, reubicado = false) {
+    const conservarVista = reubicado && !!superpuesta;
     limpiarResultado(false);
+    nombreActual = nombre;
+    ultimo = r;
+    pendientes.clear();
     const ubicado = r.estado === "ubicado";
     el.panel.classList.toggle("abstencion", !ubicado);
     document.body.classList.toggle("abstencion", !ubicado || !r.superposicion);
@@ -253,6 +266,10 @@
     $("bloque-motivos").hidden = !r.motivos.length;
     $("sugerencias").replaceChildren(...r.sugerencias.map((m) => li(m)));
     $("bloque-sugerencias").hidden = !r.sugerencias.length;
+    // lo que se puede indicar aquí mismo no manda a Opciones (que repite la lectura)
+    $("probar-opciones").hidden = !(r.reabrir_opciones || !(r.preguntas || []).length);
+    indicado(r);
+    afinar(r);
 
     // descargas
     $("descargar-zip").href = r.zip;
@@ -276,7 +293,7 @@
       }).addTo(mapa);
       ponerPuntos(r.puntos);
       fase("resultado");
-      encuadrar(L.latLngBounds(r.superposicion.limites));
+      if (!conservarVista) encuadrar(L.latLngBounds(r.superposicion.limites));
       revisarRed();
     } else {
       fase("resultado");
@@ -285,6 +302,7 @@
     $("bloque-opacidad").hidden = !superpuesta;
     $("bloque-puntos").hidden = !r.puntos.length;
     tablaPuntos(r.puntos, conPuntosGeo);
+    if (reubicado) return;
     $("titulo-panel").focus({ preventScroll: true });
     anunciar(ubicado
       ? `Listo. ${nombre} quedó ubicado. ${r.metodo_llano || ""} Error medio: ${metros(r.error_medio_m)}.`
@@ -315,8 +333,9 @@
         r.error_px != null ? `${num.format(r.error_px)} px en los puntos de control` : "en los puntos de control"],
       ["Puntos", `${r.usados}`, `usados · ${r.descartados} descartado${r.descartados === 1 ? "" : "s"}`],
       ["Sistema de coordenadas", r.crs, r.crs_nombre, "ancho mono"],
-      ...(r.escala ? [["Escala del mapa", `1:${num0.format(r.escala)}`,
-        r.pixel_m ? `1 px ≈ ${metros(r.pixel_m)} en el terreno` : "leída en el mapa", "ancho mono"]] : []),
+      ...(r.escala ? [["Escala del mapa", `1:${num0.format(r.escala).replace(/[.,]/g, " ")}`,
+        r.pixel_m ? `1 px ≈ ${metros(r.pixel_m)} en el terreno` : r.ayuda && r.ayuda.escala ? "indicada por ti" : "leída en el mapa",
+        "ancho mono"]] : []),
     ] : [
       ["Textos leídos", num0.format(r.textos_leidos), "en la imagen"],
       ["Tiempo", `${num.format(r.segundos)} s`, `imagen de ${num0.format(r.ancho)} × ${num0.format(r.alto)} px`],
@@ -348,12 +367,44 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
-  function tipPunto(p) {
-    const estado = p.usado ? "usado en el ajuste" : "descartado";
+  function tipPunto(p, tuyo = false) {
+    const estado = tuyo ? "lo descartas tú · se aplica al volver a ubicar" : p.usado ? "usado en el ajuste" : "descartado";
     const eje = p.eje ? ` · eje ${p.eje}` : " · lugar";
     const residuo = p.residuo_m !== null && p.residuo_m !== undefined ? `<br>residuo ${esc(metros(p.residuo_m))}` : "";
-    const motivo = !p.usado && p.motivo ? `<span class="tip-motivo">${esc(p.motivo)}</span>` : "";
-    return `«${esc(p.texto)}»${residuo}<br><span class="tip-estado">${estado}${eje}</span>${motivo}`;
+    const motivo = !p.usado && p.motivo && !tuyo ? `<span class="tip-motivo">${esc(p.motivo)}</span>` : "";
+    const accion = `<span class="tip-accion">${tuyo ? "clic para recuperarlo" : "clic para descartarlo"}</span>`;
+    return `«${esc(p.texto)}»${residuo}<br><span class="tip-estado">${estado}${eje}</span>${motivo}${accion}`;
+  }
+
+  function estiloPunto(p, tuyo) {
+    return tuyo
+      ? { color: "#F6F2FB", fillColor: "#140828", fillOpacity: 0.55, dashArray: "2 3", weight: 2 }
+      : { color: "#140828", fillColor: p.usado ? "#22C55E" : "#F43F5E", fillOpacity: 1, dashArray: null, weight: 2 };
+  }
+
+  /* ------------------------------------------------------------ descartar puntos */
+  function alternar(i) {
+    if (recalculando || !ultimo) return;
+    const p = ultimo.puntos[i];
+    if (pendientes.has(i)) pendientes.delete(i); else pendientes.set(i, [p.texto, p.col, p.fila]);
+    pintarPunto(i);
+    actualizarDescartes();
+    const n = pendientes.size;
+    anunciar(`${pendientes.has(i) ? "Marcado para descartar" : "Recuperado"}: ${p.texto}. ` +
+      (n ? `${n} ${n === 1 ? "punto marcado" : "puntos marcados"}; usa «Volver a ubicar» para aplicarlo.` : ""));
+  }
+
+  function pintarPunto(i) {
+    const p = ultimo.puntos[i], tuyo = pendientes.has(i);
+    const m = marcadores[i];
+    if (m) { m.setStyle(estiloPunto(p, tuyo)); m.setTooltipContent(tipPunto(p, tuyo)); }
+    const tr = filasPuntos[i];
+    if (tr) {
+      tr.classList.toggle("tuyo", tuyo);
+      const b = tr.querySelector(".descartar");
+      b.setAttribute("aria-pressed", String(tuyo));
+      b.title = tuyo ? "Recuperar este punto" : "Descartar este punto";
+    }
   }
 
   function ponerPuntos(puntos) {
@@ -361,11 +412,12 @@
     radio = puntos.length > 20 ? 5 : 6;  // con muchos puntos, más pequeños para no tapar el mapa
     for (const p of puntos) {
       if (p.lat === undefined) { marcadores.push(null); continue; }
-      const m = L.circleMarker([p.lat, p.lon], {
-        radius: radio, weight: 2, color: "#140828", fillColor: p.usado ? "#22C55E" : "#F43F5E", fillOpacity: 1,
-      }).bindTooltip(tipPunto(p), { className: "st-tip", direction: "top", offset: [0, -8] });
+      const i = marcadores.length;
+      const m = L.circleMarker([p.lat, p.lon], { radius: radio, ...estiloPunto(p, false) })
+        .bindTooltip(tipPunto(p), { className: "st-tip", direction: "top", offset: [0, -8] });
       m.on("mouseover", () => m.setStyle({ radius: 9 }));
       m.on("mouseout", () => m.setStyle({ radius: radio }));
+      m.on("click", () => alternar(i));
       m.addTo(capaPuntos);
       marcadores.push(m);
     }
@@ -374,6 +426,7 @@
   function tablaPuntos(puntos, geo) {
     const cuerpo = $("tabla-puntos");
     const orden = puntos.map((p, i) => [p, i]).sort((a, b) => (b[0].usado - a[0].usado));
+    filasPuntos = [];
     cuerpo.replaceChildren(...orden.map(([p, i]) => {
       const tr = document.createElement("tr");
       if (!p.usado) tr.className = "descartado";
@@ -381,18 +434,159 @@
       for (const v of [p.texto, p.eje || "lugar", p.residuo_m === null || p.residuo_m === undefined ? "—" : metros(p.residuo_m)]) {
         const td = document.createElement("td"); td.textContent = v; tr.append(td);
       }
+      // descartar: un botón por fila (teclado); un clic en la fila hace lo mismo
+      const td = document.createElement("td");
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "descartar";
+      b.setAttribute("aria-pressed", "false");
+      b.setAttribute("aria-label", `Descartar «${p.texto}»`);
+      b.title = "Descartar este punto";
+      b.innerHTML = '<svg class="quitar" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>'
+        + '<svg class="recuperar" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 4.5A3.6 3.6 0 1 1 2.6 7.4M3.2 1.8v2.7h2.7"/></svg>';
+      td.append(b); tr.append(td);
+      tr.addEventListener("click", () => alternar(i));
       const m = marcadores[i];
       if (geo && m) {
-        tr.tabIndex = 0;
         const abrir = () => { m.openTooltip(); m.setStyle({ radius: 9 }); };
         const cerrar = () => { m.closeTooltip(); m.setStyle({ radius: radio }); };
         tr.addEventListener("mouseenter", abrir); tr.addEventListener("mouseleave", cerrar);
-        tr.addEventListener("focus", abrir); tr.addEventListener("blur", cerrar);
-        tr.addEventListener("click", () => mapa.panTo(m.getLatLng()));
-        tr.addEventListener("keydown", (e) => { if (e.key === "Enter") mapa.panTo(m.getLatLng()); });
+        tr.addEventListener("focusin", abrir); tr.addEventListener("focusout", cerrar);
       }
+      filasPuntos[i] = tr;
       return tr;
     }));
+  }
+
+  /* ------------------------------------------------------------ ayúdame a afinar */
+  function indicado(r) {
+    const p = $("indicado");
+    const items = (r.indicado || []).map((t) => t.replace(/\s*\(indicad[oa] por ti\)/, "").replace(/ por ti$/, ""));
+    p.hidden = !items.length;
+    p.replaceChildren();
+    if (!items.length) return;
+    const b = document.createElement("strong"); b.textContent = "Indicado por ti: ";
+    p.append(b, items.join(" · "));
+  }
+
+  function afinar(r) {
+    const preguntas = r.preguntas || [];
+    const a = r.ayuda || {};
+    for (const c of document.querySelectorAll("[data-pregunta]")) c.hidden = !preguntas.includes(c.dataset.pregunta);
+    $("af-escala").value = a.escala ? num0.format(a.escala) : "";
+    $("af-datum").value = "";  // una vez indicado, el datum ya no se pregunta
+    $("af-datum-epsg").value = ""; $("af-datum-epsg").hidden = true;
+    $("af-crs").value = a.crs || "";
+    $("af-pais").value = a.pais || "";
+    for (const c of $("bloque-afinar").querySelectorAll("input, select")) c.removeAttribute("aria-invalid");
+    $("afinar-bajada").textContent = !preguntas.length ? "" : r.estado === "ubicado"
+      ? "Esto no lo pude leer en el mapa. Si lo sabes, lo vuelvo a ubicar con tu dato, sin repetir la lectura."
+      : "Con este dato puedo intentarlo de nuevo, sin repetir la lectura del mapa.";
+    $("afinar-bajada").hidden = !preguntas.length;
+    $("afinar-error").hidden = true;
+    $("afinar-estado").textContent = "";
+    actualizarDescartes();
+  }
+
+  function actualizarDescartes() {
+    const r = ultimo;
+    const aplicados = ((r.ayuda || {}).excluir || []).length;
+    const n = pendientes.size;
+    $("bloque-afinar").hidden = !((r.preguntas || []).length || n || aplicados);
+    const frases = [];
+    if (n) frases.push(`${n} ${n === 1 ? "punto marcado" : "puntos marcados"} para descartar.`);
+    if (aplicados) frases.push(`Ya descartaste ${aplicados} ${aplicados === 1 ? "punto" : "puntos"}.`);
+    $("afinar-descartes-texto").textContent = frases.join(" ") + (aplicados ? " " : "");
+    $("recuperar").hidden = !aplicados;
+    $("afinar-descartes").hidden = !frases.length;
+  }
+
+  function errorAfinar(texto, campo) {
+    const e = $("afinar-error");
+    e.textContent = texto; e.hidden = false;
+    if (campo) { campo.setAttribute("aria-invalid", "true"); campo.focus(); }
+  }
+
+  function leerAyuda() {
+    const preguntas = ultimo.preguntas || [];
+    const cuerpo = {};
+    if (preguntas.includes("escala")) {
+      const t = $("af-escala").value.trim().replace(/^1\s*:\s*/, "").replace(/[\s.,']/g, "");
+      if (t) {
+        const n = Number(t);
+        if (!/^\d+$/.test(t) || n < 100 || n > 50000000) {
+          return errorAfinar("La escala va como el número después de «1:», entre 100 y 50 000 000 (por ejemplo 25 000).",
+            $("af-escala"));
+        }
+        cuerpo.escala = n;
+      }
+    }
+    if (preguntas.includes("datum")) {
+      const v = $("af-datum").value;
+      if (v === "otro") {
+        const c = $("af-datum-epsg").value.trim();
+        if (!c) return errorAfinar("Escribe el código EPSG del datum (por ejemplo EPSG:4686).", $("af-datum-epsg"));
+        cuerpo.datum = /^\d+$/.test(c) ? `EPSG:${c}` : c;
+      } else if (v) cuerpo.datum = v;
+    }
+    if (preguntas.includes("crs")) {
+      const c = $("af-crs").value.trim();
+      if (c) cuerpo.crs = /^\d+$/.test(c) ? `EPSG:${c}` : c;
+    }
+    if (preguntas.includes("pais") && $("af-pais").value) cuerpo.pais = $("af-pais").value;
+    return cuerpo;
+  }
+
+  async function volverAUbicar(recuperar = false) {
+    if (recalculando || !trabajo || !ultimo) return;
+    $("afinar-error").hidden = true;
+    for (const c of $("bloque-afinar").querySelectorAll("[aria-invalid]")) c.removeAttribute("aria-invalid");
+    const cuerpo = leerAyuda();
+    if (!cuerpo) return;
+    const antes = ((ultimo.ayuda || {}).excluir || []);
+    const nuevos = [...pendientes.values()];
+    if (recuperar || nuevos.length) cuerpo.excluir = [...(recuperar ? [] : antes), ...nuevos];
+    if (!Object.keys(cuerpo).length) {
+      const primero = document.querySelector("[data-pregunta]:not([hidden]) input, [data-pregunta]:not([hidden]) select");
+      return errorAfinar("Escribe al menos un dato o marca un punto para descartar.", primero);
+    }
+    recalculando = true;
+    const boton = $("volver-a-ubicar");
+    boton.disabled = true;
+    $("bloque-afinar").setAttribute("aria-busy", "true");
+    $("afinar-estado").textContent = cuerpo.pais && !(ultimo.ayuda || {}).pais
+      ? "Recalculando… (la primera vez con un país se descarga su nomenclátor)"
+      : "Recalculando…";
+    const enBloque = document.activeElement && $("bloque-afinar").contains(document.activeElement);
+    let r, j;
+    try {
+      r = await fetch(`/api/reubicar/${trabajo}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo),
+      });
+      j = await r.json().catch(() => ({}));
+    } catch {
+      j = { error: "No pude hablar con el servidor local. ¿Sigue abierta la terminal donde corriste «superterritorio app»?" };
+    }
+    recalculando = false;
+    boton.disabled = false;
+    $("bloque-afinar").removeAttribute("aria-busy");
+    if (!r || !r.ok || !j.resultado) {
+      $("afinar-estado").textContent = "";
+      return errorAfinar(j.error || "No pude volver a ubicarlo.");
+    }
+    const res = j.resultado;
+    mostrarResultado(j.nombre, res, true);
+    const resumen = res.estado === "ubicado"
+      ? `Ubicado; error medio ${metros(res.error_medio_m)}.`
+      : "Sigue sin ubicarse: la evidencia no alcanza.";
+    const texto = `Recalculado en ${num.format(res.segundos)} s. ${resumen}`;
+    if (!$("bloque-afinar").hidden) {
+      $("afinar-estado").textContent = texto;
+      if (enBloque) boton.focus({ preventScroll: true });
+    } else {
+      $("panel-cuerpo").scrollTop = 0;  // el bloque se cerró: se vuelve a las cifras nuevas
+      $("titulo-panel").focus({ preventScroll: true });
+      anunciar(texto);
+    }
   }
 
   // Zoom entero: con zoom fraccional las teselas se escalan y dejan rendijas de un píxel.
@@ -444,6 +638,7 @@
   $("otro").addEventListener("click", () => {
     limpiarResultado();
     archivoActual = null;
+    trabajo = null;
     el.reintentar.hidden = true;
     avisar("");
     el.zona.focus();
@@ -456,6 +651,20 @@
     const campo = $("sugerencias").textContent.includes("sistema de coordenadas") ? $("op-crs") : $("op-pais");
     campo.focus();
   });
+
+  // el país: la misma lista que en Opciones
+  $("af-pais").replaceChildren(...Array.from($("op-pais").options, (o, k) => {
+    const x = o.cloneNode(true);
+    if (k === 0) x.textContent = "Elige un país";
+    return x;
+  }));
+  $("af-datum").addEventListener("change", () => {
+    const otro = $("af-datum").value === "otro";
+    $("af-datum-epsg").hidden = !otro;
+    if (otro) $("af-datum-epsg").focus();
+  });
+  $("bloque-afinar").addEventListener("submit", (e) => { e.preventDefault(); volverAUbicar(); });
+  $("recuperar").addEventListener("click", () => volverAUbicar(true));
 
   /* ------------------------------------------------------------ arranque */
   iniciarMapa();

@@ -19,6 +19,30 @@ def _normalizar(textos: list[Texto]) -> str:
     return re.sub(r"\s+", " ", sin_tildes.upper())
 
 
+# Datums geográficos que una persona puede indicar cuando el mapa no lo nombra.
+DATUMS = {
+    "wgs84": ("EPSG:4326", "WGS 84"),
+    "magna": ("EPSG:4686", "MAGNA-SIRGAS"),
+    "bogota": ("EPSG:4218", "Bogotá 1975"),
+    "nad27": ("EPSG:4267", "NAD27"),
+    "nad83": ("EPSG:4269", "NAD83"),
+    "puerto-rico": ("EPSG:4139", "Puerto Rico"),
+}
+
+
+def datum_indicado(valor: str) -> str:
+    """Nombre corto (magna, nad27…) o código EPSG de un CRS geográfico → código EPSG."""
+    v = valor.strip().lower()
+    if v in DATUMS:
+        return DATUMS[v][0]
+    from pyproj import CRS
+
+    c = CRS.from_user_input(valor)
+    if not c.is_geographic:
+        raise ValueError(f"{valor} no es un sistema geográfico (latitud y longitud)")
+    return f"EPSG:{c.to_epsg()}" if c.to_epsg() else valor
+
+
 def datum_geografico(textos: list[Texto]) -> tuple[str, str | None]:
     """Devuelve (CRS geográfico, advertencia o None)."""
     t = _normalizar(textos)

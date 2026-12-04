@@ -16,11 +16,14 @@ from qgis.PyQt.QtWidgets import (
     QApplication,
     QButtonGroup,
     QCheckBox,
+    QComboBox,
     QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QProgressBar,
     QPushButton,
     QRadioButton,
@@ -54,6 +57,7 @@ QFrame#tarjeta {{ border: 1px solid palette(mid); border-left: 3px solid {NARANJ
 QFrame#tarjeta[estado="abstencion"] {{ border-left: 3px solid {CAMPO}; }}
 QFrame#tarjeta[estado="error"] {{ border-left: 3px solid #dc2626; }}
 QFrame#aviso {{ border: 1px solid {NARANJA}; border-radius: 4px; }}
+QLabel#indicado {{ color: palette(text); }}
 QProgressBar {{ max-height: 6px; border: none; background: palette(midlight); }}
 QProgressBar::chunk {{ background: {NARANJA}; }}
 """
@@ -81,6 +85,8 @@ class PanelUbicar(QWidget):
         self.ultimo_mapa: Path | None = None
         self.capa_resultado: QgsRasterLayer | None = None
         self.capa_puntos = None
+        self.ayuda = nucleo.Ayuda()  # lo que la persona indicó para el mapa actual
+        self._reubicando = False
         self._reloj = QTimer(self)
         self._reloj.setInterval(1000)
         self._reloj.timeout.connect(self._tic)
@@ -245,6 +251,11 @@ class PanelUbicar(QWidget):
         self.nota.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.nota.hide()
         vt.addWidget(self.nota)
+        self.indicado = QLabel(objectName="indicado")
+        self.indicado.setWordWrap(True)
+        self.indicado.hide()
+        vt.addWidget(self.indicado)
+        self._construir_afinar(vt)
         self.tarjeta.hide()
         v.addWidget(self.tarjeta)
         v.addStretch(1)
@@ -253,6 +264,150 @@ class PanelUbicar(QWidget):
         pie.setOpenExternalLinks(True)
         pie.setStyleSheet("color: palette(mid);")
         v.addWidget(pie)
+
+    def _construir_afinar(self, contenedor) -> None:
+        """«Ayúdame a afinar»: solo los datos que la herramienta no pudo leer, y los puntos a descartar."""
+        self.afinar = QgsCollapsibleGroupBox("Ayúdame a afinar")
+        va = QVBoxLayout(self.afinar)
+        self.afinar_bajada = QLabel()
+        self.afinar_bajada.setWordWrap(True)
+        va.addWidget(self.afinar_bajada)
+        self.afinar_form = QFormLayout()
+        self.afinar_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)  # panel angosto
+        va.addLayout(self.afinar_form)
+
+        self.af_escala = QSpinBox()
+        self.af_escala.setRange(0, nucleo.ESCALA_MAX)
+        self.af_escala.setSpecialValueText("no la sé")
+        self.af_escala.setPrefix("1:")
+        self.af_escala.setSingleStep(1000)
+        self.af_escala.setGroupSeparatorShown(True)
+        self.af_escala.setToolTip("La puedes leer en la leyenda o el margen del mapa.")
+        self.af_datum = QComboBox()
+        self.af_datum.addItem("No lo sé (se asume WGS 84)", "")
+        for clave, nombre in nucleo.DATUMS:
+            self.af_datum.addItem(nombre, clave)
+        self.af_datum.addItem("Otro (código EPSG)", "otro")
+        self.af_datum.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.af_datum.setMinimumContentsLength(12)
+        self.af_datum_epsg = QLineEdit()
+        self.af_datum_epsg.setPlaceholderText("EPSG:4686")
+        self.af_datum_epsg.hide()
+        self.af_datum.currentIndexChanged.connect(
+            lambda _: self.af_datum_epsg.setVisible(self.af_datum.currentData() == "otro"))
+        datum = QWidget()
+        hd = QVBoxLayout(datum)
+        hd.setContentsMargins(0, 0, 0, 0)
+        hd.addWidget(self.af_datum)
+        hd.addWidget(self.af_datum_epsg)
+        self.af_crs = QLineEdit()
+        self.af_crs.setPlaceholderText("EPSG:9377")
+        self.af_crs.setToolTip("Por ejemplo EPSG:9377 (origen nacional CTM12) o EPSG:32618 (UTM 18 N).")
+        self.af_pais = QLineEdit()
+        self.af_pais.setMaxLength(2)
+        self.af_pais.setPlaceholderText("CO")
+        self.af_pais.setToolTip("Código ISO del país, para buscar los nombres de lugares en su nomenclátor.")
+        self._campos_afinar = {"escala": self.af_escala, "datum": datum, "crs": self.af_crs, "pais": self.af_pais}
+        for clave, campo in self._campos_afinar.items():
+            self.afinar_form.addRow(nucleo.PREGUNTAS[clave], campo)
+
+        self.af_puntos_titulo = QLabel("Puntos de control: desmarca los que estén mal leídos.")
+        self.af_puntos_titulo.setWordWrap(True)
+        va.addWidget(self.af_puntos_titulo)
+        self.af_puntos = QListWidget()
+        self.af_puntos.setMaximumHeight(140)
+        va.addWidget(self.af_puntos)
+        fila = QHBoxLayout()
+        self.b_volver = QPushButton("Volver a ubicar")
+        self.b_volver.setToolTip("Vuelve a correr superterritorio con estos datos.")
+        self.b_volver.clicked.connect(self.volver_a_ubicar)
+        fila.addWidget(self.b_volver)
+        fila.addStretch(1)
+        va.addLayout(fila)
+        self.afinar_estado = QLabel()
+        self.afinar_estado.setWordWrap(True)
+        self.afinar_estado.hide()
+        va.addWidget(self.afinar_estado)
+        self.afinar.hide()
+        contenedor.addWidget(self.afinar)
+
+    def _mostrar_afinar(self, res: nucleo.Resultado) -> None:
+        self.indicado.setText(f"<b>Indicado por ti:</b> {html.escape(nucleo.texto_indicado(res))}")
+        self.indicado.setVisible(bool(res.indicado))
+        preguntas = res.preguntas
+        for clave, campo in self._campos_afinar.items():
+            self._fila_visible(campo, clave in preguntas)
+        self.af_escala.setValue(0)
+        self.af_datum.setCurrentIndex(0)
+        self.af_datum_epsg.clear()
+        self.af_crs.clear()
+        self.af_pais.clear()
+        self.af_puntos.clear()
+        for p in res.puntos:
+            eje = f"eje {p.eje}" if p.eje else "lugar"
+            estado = "" if p.usado else " · descartado por la herramienta"
+            item = QListWidgetItem(f"{p.texto}  ({eje}{estado})")
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked)
+            item.setData(Qt.ItemDataRole.UserRole, (p.texto, p.columna, p.fila))
+            self.af_puntos.addItem(item)
+        hay_puntos = bool(res.puntos)
+        self.af_puntos_titulo.setVisible(hay_puntos)
+        self.af_puntos.setVisible(hay_puntos)
+        if preguntas:
+            self.afinar_bajada.setText(
+                "Esto no lo pude leer en el mapa. Si lo sabes, indícalo y lo vuelvo a ubicar "
+                "(se vuelve a leer el mapa: tarda lo mismo que la primera vez).")
+        else:
+            self.afinar_bajada.setText("Si un punto está mal leído, desmárcalo y vuelve a ubicar.")
+        self.afinar.setVisible(bool(preguntas) or hay_puntos)
+        # abierto si hay algo que preguntar; plegado si solo están los puntos
+        self.afinar.setCollapsed(not preguntas)
+
+    def _fila_visible(self, campo, visible: bool) -> None:
+        if hasattr(self.afinar_form, "setRowVisible"):  # Qt ≥ 6.4
+            self.afinar_form.setRowVisible(campo, visible)
+            return
+        campo.setVisible(visible)
+        etiqueta = self.afinar_form.labelForField(campo)
+        if etiqueta is not None:
+            etiqueta.setVisible(visible)
+
+    def ayuda_elegida(self) -> nucleo.Ayuda:
+        """Lo indicado ahora en el bloque, solo en los campos visibles, más los puntos desmarcados."""
+        preguntas = self.ultimo.preguntas if self.ultimo else []
+        datum = self.af_datum.currentData() or ""
+        if datum == "otro":
+            datum = self.af_datum_epsg.text().strip()
+        excluir = []
+        for i in range(self.af_puntos.count()):
+            item = self.af_puntos.item(i)
+            if item.checkState() != Qt.CheckState.Checked:
+                excluir.append(tuple(item.data(Qt.ItemDataRole.UserRole)))
+        return nucleo.Ayuda(
+            escala=self.af_escala.value() if "escala" in preguntas else 0,
+            datum=datum if "datum" in preguntas else "",
+            crs=self.af_crs.text().strip() if "crs" in preguntas else "",
+            pais=self.af_pais.text().strip().upper() if "pais" in preguntas else "",
+            excluir=excluir)
+
+    def volver_a_ubicar(self) -> TareaUbicar | None:
+        if self.tarea is not None or self.ultimo_mapa is None:
+            return None
+        nueva = self.ayuda_elegida()
+        if nueva.escala and nueva.escala < nucleo.ESCALA_MIN:
+            return self._aviso_afinar(f"La escala va como el número después de «1:», desde {nucleo.ESCALA_MIN}.")
+        if nueva.pais and (len(nueva.pais) != 2 or not nueva.pais.isalpha()):
+            return self._aviso_afinar("El país va como código de dos letras (por ejemplo CO).")
+        if nueva.vacia():
+            return self._aviso_afinar("Indica al menos un dato o desmarca un punto.")
+        self.ayuda = nucleo.combinar(self.ayuda, nueva)
+        return self._lanzar(self.ultimo_mapa, self._salida, reubicar=True)
+
+    def _aviso_afinar(self, texto: str) -> None:
+        self.afinar_estado.setText(texto)
+        self.afinar_estado.show()
+        return None
 
     # --- Ejecutable -------------------------------------------------------------
     def buscar_ejecutable(self) -> str | None:
@@ -317,8 +472,14 @@ class PanelUbicar(QWidget):
         self.ajustes.setValue(CLAVE + "puntos", self.con_puntos.isChecked())
 
         self._opciones = self.opciones_elegidas()
+        self.ayuda = nucleo.Ayuda()  # un mapa nuevo empieza sin ayuda
+        return self._lanzar(mapa, salida)
+
+    def _lanzar(self, mapa: Path, salida: Path, reubicar: bool = False) -> TareaUbicar:
+        self._reubicando = reubicar
         self.ultimo_mapa, self._salida = mapa, salida
-        comando = nucleo.construir_comando(self.ejecutable, mapa, salida, self._opciones)
+        comando = nucleo.construir_comando(self.ejecutable, mapa, salida, self._opciones, self.ayuda)
+        self.ultimo_comando = comando
         self.tarea = TareaUbicar(comando, self._terminada)
         self._en_curso(True)
         QgsApplication.taskManager().addTask(self.tarea)
@@ -379,6 +540,15 @@ class PanelUbicar(QWidget):
             self._mostrar_error(res.motivos)
 
     def _cargar(self, res: nucleo.Resultado) -> None:
+        if self._reubicando:  # el resultado nuevo reemplaza las capas del anterior
+            proyecto = QgsProject.instance()
+            for capa in (self.capa_resultado, self.capa_puntos):
+                try:
+                    if capa is not None and proyecto.mapLayer(capa.id()) is not None:
+                        proyecto.removeMapLayer(capa.id())
+                except RuntimeError:  # la persona ya la quitó: el objeto C++ no existe
+                    pass
+            self.capa_resultado = self.capa_puntos = None
         self.ultima_imagen = nucleo.preparar_imagen(res, self.ultimo_mapa, self._salida)
         self.capa_resultado, self.capa_puntos = capas.agregar(res, self.ultima_imagen, self.con_puntos.isChecked())
         lienzo = self.iface.mapCanvas() if self.iface is not None else None
@@ -393,13 +563,20 @@ class PanelUbicar(QWidget):
         self.b_reporte.setVisible(botones and bool(self.ultimo and self.ultimo.archivo(".html")))
         self.b_georef.setVisible(botones and estado == "ubicado")
         self.nota.hide()
+        self.afinar_estado.hide()
+        if botones and self.ultimo is not None:
+            self._mostrar_afinar(self.ultimo)
+        else:
+            self.afinar.hide()
+            self.indicado.hide()
         self.tarjeta.show()
 
     def _mostrar_ubicado(self, res: nucleo.Resultado) -> None:
         filas = "".join(f"<tr><td style='padding-right:8px'>{html.escape(k)}</td><td><b>{html.escape(v)}</b></td></tr>"
                         for k, v in nucleo.resumen(res))
         avisos = "".join(f"<li>{html.escape(m)}</li>" for m in res.motivos)
-        cuerpo = f"<b>Ubicado.</b> Lo agregué al proyecto y acerqué la vista.<table>{filas}</table>"
+        cuerpo = ("<b>Ubicado de nuevo</b> con lo que indicaste." if self._reubicando else
+                  "<b>Ubicado.</b> Lo agregué al proyecto y acerqué la vista.") + f"<table>{filas}</table>"
         if res.aptitud_texto:
             cuerpo += f"<p><b>Para qué sirve:</b> {html.escape(res.aptitud_texto)}</p>"
         if avisos:

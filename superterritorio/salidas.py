@@ -125,8 +125,10 @@ def reporte_html(res: Resultado, img: np.ndarray, nombre: str) -> str:
     if res.error_px is not None:
         detalle.append(f"error medio {res.error_px:.1f} px")
     aptitud = ""
+    if res.indicado:
+        aptitud += f'<p class="nota"><strong>Indicado por ti:</strong> {html.escape("; ".join(res.indicado))}.</p>'
     if res.aptitud_texto:
-        aptitud = (f'<p class="aptitud"><strong>Para qué sirve:</strong> {html.escape(res.aptitud_texto)}</p>'
+        aptitud += (f'<p class="aptitud"><strong>Para qué sirve:</strong> {html.escape(res.aptitud_texto)}</p>'
                    + (f'<p class="nota">{html.escape(" · ".join(detalle))}</p>' if detalle else ""))
     usados = sum(p.usado for p in res.puntos)
     return f"""<!DOCTYPE html>

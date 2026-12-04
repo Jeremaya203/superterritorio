@@ -19,23 +19,47 @@ def ubicar_imagen(
     pais: str | None = None,
     usar_toponimos: bool = True,
     textos: list[Texto] | None = None,
+    escala: int | None = None,
+    datum: str | None = None,
+    excluir: list[tuple[str, float, float]] | None = None,
 ) -> Resultado:
+    """Ubica la imagen de un mapa.
+
+    Ayuda humana opcional (cuando la máquina no pudo resolverlo sola): `escala`
+    (denominador), `datum` (CRS geográfico, p. ej. EPSG:4686) y `excluir`
+    (textos que la persona descarta, como (texto, columna, fila)). Lo indicado
+    queda anotado en el resultado como indicado por la persona.
+    """
     t0 = time.perf_counter()
     alto, ancho = img.shape[:2]
     if textos is None:
         textos = ocr.leer_por_mosaicos(img, ocr.motor(motor_ocr))
+    indicado: list[str] = []
+    if excluir:
+        antes = len(textos)
+        textos = [t for t in textos if not _excluido(t, excluir)]
+        n = antes - len(textos)
+        if n:
+            indicado.append(f"{n} {'texto descartado' if n == 1 else 'textos descartados'} por ti")
+    if datum:
+        nombre = next((n for c, n in crs_mod.DATUMS.values() if c == datum), datum)
+        indicado.append(f"datum {nombre} (indicado por ti)")
+    if crs_forzado:
+        indicado.append(f"sistema {crs_forzado} (indicado por ti)")
+    if pais:
+        indicado.append(f"país {pais.upper()} para los topónimos (indicado por ti)")
     etqs = coordenadas.etiquetas(textos)
     motivos: list[str] = []
 
     # Dos lecturas de dónde está cada etiqueta: el centro del texto, o la marca de
     # la cuadrícula pegada a él. Gana la que deja más etiquetas coherentes y, a
     # igualdad, menor residuo: una marca mal encontrada se delata en los residuos.
-    res = _por_cuadricula(etqs, textos, ancho, alto, crs_forzado, motivos)
+    res = _por_cuadricula(etqs, textos, ancho, alto, crs_forzado, motivos, datum)
     afinadas = [copy.copy(e) for e in etqs]
     marcas.afinar(afinadas, img)
     if any(e.posicion for e in afinadas):
         mot2: list[str] = []
-        res2 = _por_cuadricula(afinadas, textos, ancho, alto, crs_forzado, mot2)
+        res2 = _por_cuadricula(afinadas, textos, ancho, alto, crs_forzado, mot2, datum)
         if res2 is not None and (res is None or _mejor(res2, res)):
             res, motivos = res2, mot2
     if res is None and usar_toponimos:
@@ -50,9 +74,34 @@ def ubicar_imagen(
         res = Resultado("abstencion", motivos=motivos or ["No se encontró evidencia suficiente."])
     res.ancho, res.alto = ancho, alto
     res.textos_leidos = len(textos)
-    aptitud.evaluar(res, textos)
+    res.indicado = indicado
+    aptitud.evaluar(res, textos, escala)
+    res.preguntas = _preguntas(res, pais, datum, crs_forzado, usar_toponimos)
     res.segundos = time.perf_counter() - t0
     return res
+
+
+def _excluido(t: Texto, excluir: list[tuple[str, float, float]]) -> bool:
+    c, f = t.centro
+    tol = max(40.0, 2 * t.alto)
+    return any(t.texto == x and math.hypot(c - col, f - fil) <= tol for x, col, fil in excluir)
+
+
+def _preguntas(res: Resultado, pais, datum, crs_forzado, usar_toponimos) -> list[str]:
+    """Lo que una persona podría completar para mejorar el resultado."""
+    q = []
+    texto = " ".join(res.motivos)
+    if res.estado == "ubicado":
+        if (res.metodo or "").startswith("cuadricula") and res.escala is None:
+            q.append("escala")
+        if res.metodo == "cuadricula-geografica" and not datum and "no nombra su datum" in texto:
+            q.append("datum")
+    else:
+        if "--crs" in texto and not crs_forzado:
+            q.append("crs")
+        if usar_toponimos and not pais:
+            q.append("pais")
+    return q
 
 
 def _mejor(a: Resultado, b: Resultado) -> bool:
@@ -65,7 +114,7 @@ def _mejor(a: Resultado, b: Resultado) -> bool:
 
 
 def _por_cuadricula(etqs: list[Etiqueta], textos: list[Texto], ancho: int, alto: int,
-                    crs_forzado: str | None, motivos: list[str]) -> Resultado | None:
+                    crs_forzado: str | None, motivos: list[str], datum: str | None = None) -> Resultado | None:
     geo = coordenadas.expandir_minutos([e for e in etqs if e.clase in ("geografica", "minutos")], ancho, alto)
     planas = [e for e in etqs if e.clase == "plana"]
 
@@ -82,7 +131,7 @@ def _por_cuadricula(etqs: list[Etiqueta], textos: list[Texto], ancho: int, alto:
         motivos += intento
     if r:
         ax, ay = r
-        crs, aviso = datum_o_forzado(textos, crs_forzado, geografica=True)
+        crs, aviso = datum_o_forzado(textos, crs_forzado, geografica=True, datum=datum)
         if aviso:
             motivos.append(aviso)
         return _resultado(ax, ay, crs, "cuadricula-geografica", motivos)
@@ -104,10 +153,22 @@ def _por_cuadricula(etqs: list[Etiqueta], textos: list[Texto], ancho: int, alto:
     return None
 
 
-def datum_o_forzado(textos, crs_forzado, geografica: bool):
-    if crs_forzado:
+def datum_o_forzado(textos, crs_forzado, geografica: bool, datum: str | None = None):
+    if datum:
+        return datum, None
+    # un --crs plano no sirve para una cuadrícula en grados
+    if crs_forzado and _es_geografico(crs_forzado):
         return crs_forzado, None
     return crs_mod.datum_geografico(textos)
+
+
+def _es_geografico(crs: str) -> bool:
+    try:
+        from pyproj import CRS
+
+        return CRS.from_user_input(crs).is_geographic
+    except Exception:  # noqa: BLE001 - un CRS ilegible no se usa
+        return False
 
 
 def _intentar(etqs: list[Etiqueta], ancho: int, alto: int, geografica: bool, motivos: list[str]):

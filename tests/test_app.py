@@ -11,20 +11,28 @@ import zipfile
 
 import pytest
 
-from superterritorio.app.servidor import Almacen, crear_servidor, leer_multipart, nombre_seguro
+import numpy as np
+
+from superterritorio.app.servidor import Almacen, crear_servidor, leer_multipart, nombre_seguro, publicar
+from superterritorio.ubicar import ubicar_imagen
 
 from test_extremo import _dibujar
 
 
 @pytest.fixture
-def servidor(tmp_path):
+def sesion(tmp_path):
     alm = Almacen(tmp_path / "sesion")
     srv = crear_servidor(0, alm)
     hilo = threading.Thread(target=srv.serve_forever, daemon=True)
     hilo.start()
-    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    yield f"http://127.0.0.1:{srv.server_address[1]}", alm
     srv.shutdown()
     srv.server_close()
+
+
+@pytest.fixture
+def servidor(sesion):
+    return sesion[0]
 
 
 def _pedir(url, datos=None, cabeceras=None, metodo=None):
@@ -157,3 +165,122 @@ def test_ubicar_de_punta_a_punta(servidor, tmp_path):
     base = f"{servidor}/api/resultado/{j['id']}/"
     for malo in ("..%2F..%2Fetc%2Fpasswd", "%2Fetc%2Fpasswd", "..", ".mapa.json", "mapa.json%00.png"):
         assert _pedir(base + malo)[0] == 404, malo
+
+
+# ------------------------------------------------- volver a ubicar con ayuda humana
+
+def _reubicar(base, id_, datos, **cab):
+    cuerpo = datos if isinstance(datos, bytes) else json.dumps(datos).encode()
+    return _pedir(f"{base}/api/reubicar/{id_}", cuerpo, {"Content-Type": "application/json", **cab})
+
+
+def _trabajo_listo(alm, tmp_path):
+    """Un trabajo terminado sin pasar por el OCR: imagen en blanco y ningún texto leído."""
+    t = alm.nuevo("blanco.png")
+    entrada = t.carpeta / "blanco.png"
+    img = np.full((200, 300, 3), 255, np.uint8)
+    from PIL import Image
+
+    Image.fromarray(img).save(entrada)
+    np.save(t.carpeta / "interno" / "imagen.npy", img)
+    t.entrada, t.textos = entrada, []
+    t.op = {"pais": None, "crs": None, "pagina": 1, "dpi": 200, "toponimos": False, "ocr": "pp-ocrv5"}
+    t.resultado = publicar(t, ubicar_imagen(img, textos=[], usar_toponimos=False), img)
+    t.etapa = "listo"
+    return t
+
+
+@pytest.mark.parametrize("datos, palabra", [
+    ({"escala": 50}, "escala"), ({"escala": "25000"}, "escala"), ({"escala": True}, "escala"),
+    ({"escala": 60_000_000}, "escala"), ({"datum": "no-es-un-datum"}, "datum"),
+    ({"datum": "EPSG:32618"}, "datum"),  # plano, no geográfico
+    ({"crs": "NO-ES-UN-CRS"}, "sistema"), ({"pais": "Colombia"}, "país"),
+    ({"excluir": [["a", 1]]}, "descartar"), ({"excluir": [["a", "x", 2]]}, "descartar"),
+    ({"excluir": [["a", 1, 2]] * 501}, "excluir"), ({"otra": 1}, "desconocido"), ([1, 2], "objeto"),
+])
+def test_reubicar_valida(sesion, tmp_path, datos, palabra):
+    base, alm = sesion
+    t = _trabajo_listo(alm, tmp_path)
+    codigo, _, cuerpo = _reubicar(base, t.id, datos)
+    assert codigo == 400, datos
+    assert palabra in json.loads(cuerpo)["error"]
+
+
+def test_reubicar_rechazos_de_ruta_y_origen(sesion, tmp_path):
+    base, alm = sesion
+    t = _trabajo_listo(alm, tmp_path)
+    assert _reubicar(base, "0" * 32, {})[0] == 404
+    for malo in ("..%2F..%2Fetc", "../" + t.id, t.id + "/..", "%2e%2e"):
+        assert _reubicar(base, malo, {})[0] == 404, malo
+    assert _reubicar(base, t.id, {"escala": 25000}, Origin="https://malo.example")[0] == 403
+    assert _reubicar(base, t.id, {"escala": 25000}, Host="malo.example:80")[0] == 403
+    codigo, _, _ = _pedir(f"{base}/api/reubicar/{t.id}", b"escala=25000",
+                          {"Content-Type": "application/x-www-form-urlencoded"})
+    assert codigo == 415
+    assert _reubicar(base, t.id, b"{no es json")[0] == 400
+
+
+def test_reubicar_sin_ocr_y_en_paralelo(sesion, tmp_path):
+    """Una abstención se puede volver a intentar; varios recálculos del mismo trabajo no se pisan."""
+    base, alm = sesion
+    t = _trabajo_listo(alm, tmp_path)
+    codigos = []
+
+    def uno(n):
+        codigos.append(_reubicar(base, t.id, {"escala": 1000 * n, "excluir": [["x", n, n]]})[0])
+
+    hilos = [threading.Thread(target=uno, args=(n,)) for n in range(1, 7)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert codigos == [200] * 6
+    codigo, _, cuerpo = _pedir(f"{base}/api/trabajo/{t.id}")
+    r = json.loads(cuerpo)["resultado"]
+    assert r["estado"] == "abstencion" and r["escala"] == t.ayuda["escala"]
+    assert {a["nombre"] for a in r["archivos"]} == {"blanco.json", "blanco.html", "blanco.png"}
+    assert not (t.carpeta / "salida.nueva").exists() and not (t.carpeta / "salida.vieja").exists()
+
+
+@pytest.mark.ocr
+def test_reubicar_con_escala_y_descartes(servidor, tmp_path):
+    mapa = tmp_path / "mapa.png"
+    _dibujar(mapa)
+    _, _, cuerpo = _subir(servidor, "mapa.png", mapa.read_bytes(), sin_toponimos="1")
+    j = _esperar(servidor, json.loads(cuerpo)["id"])
+    r = j["resultado"]
+    assert r["estado"] == "ubicado" and r["preguntas"] == ["escala"] and r["indicado"] == []
+    assert r["escala"] is None
+
+    # 1) la escala que lee la persona en la leyenda
+    codigo, _, cuerpo = _reubicar(servidor, j["id"], {"escala": 500000})
+    assert codigo == 200, cuerpo
+    r2 = json.loads(cuerpo)["resultado"]
+    assert r2["escala"] == 500000 and r2["preguntas"] == [] and r2["aptitud"]
+    assert any("1:500 000" in x for x in r2["indicado"])
+    assert r2["usados"] == r["usados"] and r2["superposicion"]["url"] != r["superposicion"]["url"]
+    _, _, js = _pedir(servidor + next(a["url"] for a in r2["archivos"] if a["nombre"] == "mapa.json"))
+    assert json.loads(js)["escala"] == 500000
+    _, _, rep = _pedir(servidor + next(a["url"] for a in r2["archivos"] if a["nombre"] == "mapa.html"))
+    assert "Indicado por ti" in rep.decode()
+
+    # 2) descartar un punto usado: sale del ajuste y la escala indicada se conserva
+    p = next(p for p in r2["puntos"] if p["usado"])
+    codigo, _, cuerpo = _reubicar(servidor, j["id"], {"excluir": [[p["texto"], p["col"], p["fila"]]]})
+    assert codigo == 200, cuerpo
+    r3 = json.loads(cuerpo)["resultado"]
+    assert r3["estado"] == "ubicado" and r3["escala"] == 500000
+    assert len(r3["puntos"]) == len(r2["puntos"]) - 1
+    assert any("1 texto descartado" in x for x in r3["indicado"])
+    assert r3["ayuda"]["excluir"] == [[p["texto"], p["col"], p["fila"]]]
+    codigo, _, zbytes = _pedir(servidor + r3["zip"])
+    with zipfile.ZipFile(io.BytesIO(zbytes)) as z:
+        d = json.loads(z.read("mapa.json"))
+        assert d["escala"] == 500000 and len(d["puntos"]) == len(r3["puntos"])
+        assert any("descartado" in x for x in d["indicado"])
+        pts = z.read("mapa.png.points").decode().strip().splitlines()
+        assert len(pts) - 2 == r3["usados"]
+
+    # 3) recuperar los descartados
+    codigo, _, cuerpo = _reubicar(servidor, j["id"], {"excluir": []})
+    assert len(json.loads(cuerpo)["resultado"]["puntos"]) == len(r2["puntos"])

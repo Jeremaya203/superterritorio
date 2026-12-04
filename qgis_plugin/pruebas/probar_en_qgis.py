@@ -6,7 +6,8 @@ Con el Python del sistema (el que trae QGIS), desde la raíz del repositorio:
 
 Carga el plugin con un `iface` mínimo, comprueba el aviso de instalación, ubica
 la hoja Oakland West (u07) con el CLI de `.venv/bin/superterritorio` y verifica
-CRS y extensión de la capa resultante; luego comprueba una abstención (o02).
+CRS y extensión de la capa resultante; vuelve a ubicar s05 con la escala indicada
+y un punto descartado («Ayúdame a afinar»); luego comprueba una abstención (o02).
 """
 
 from __future__ import annotations
@@ -159,7 +160,40 @@ def main() -> int:
         a.captura.parent.mkdir(parents=True, exist_ok=True)
         comprobar(plugin.dock.grab().save(str(a.captura)), f"captura guardada en {a.captura}")
 
-    print("3. Abstención (o02, pantallazo de ciudad)")
+    print("3. Ayúdame a afinar (s05: cuadrícula plana sin escala legible)")
+    s05 = RAIZ / "datos/prueba" / next(m for m in manifiesto if m["id"] == "s05")["archivo"]
+    panel.sel_archivo.setFilePath(str(s05))
+    panel.ubicar()
+    esperar(panel)
+    res = panel.ultimo
+    comprobar(res.ubicado and "escala" in res.preguntas, f"ubicado y pregunta la escala: {res.preguntas}")
+    comprobar(panel.afinar.isVisibleTo(panel) and not panel.afinar.isCollapsed(), "muestra «Ayúdame a afinar»")
+    comprobar(panel.af_escala.isVisibleTo(panel) and not panel.af_crs.isVisibleTo(panel),
+              "solo los campos que se preguntan")
+    comprobar(panel.af_puntos.count() == len(res.puntos), "lista los puntos de control para descartar")
+    capas_antes = len(QgsProject.instance().mapLayers())
+    panel.af_escala.setValue(25000)
+    from qgis.PyQt.QtCore import Qt
+    usado = next(i for i, p in enumerate(res.puntos) if p.usado)
+    panel.af_puntos.item(usado).setCheckState(Qt.CheckState.Unchecked)
+    tarea = panel.volver_a_ubicar()
+    comprobar(tarea is not None and "--escala" in panel.ultimo_comando
+              and panel.ultimo_comando[panel.ultimo_comando.index("--escala") + 1] == "25000"
+              and any(x.startswith("--excluir=") for x in panel.ultimo_comando),
+              "vuelve a correr el CLI con --escala 25000 y --excluir")
+    esperar(panel)
+    res2 = panel.ultimo
+    comprobar(res2.ubicado and res2.escala == 25000 and "escala" not in res2.preguntas,
+              f"ubicado con la escala indicada: 1:{res2.escala}")
+    comprobar(len(res2.puntos) == len(res.puntos) - 1, "el punto desmarcado ya no está")
+    comprobar(panel.indicado.isVisibleTo(panel) and "1:25 000" in panel.indicado.text()
+              and "descartado" in panel.indicado.text(), f"muestra lo indicado: {panel.indicado.text()}")
+    comprobar(len(QgsProject.instance().mapLayers()) == capas_antes, "reemplaza las capas, no las duplica")
+    panel.af_puntos.clear()
+    comprobar(panel.volver_a_ubicar() is None and "al menos" in panel.afinar_estado.text(),
+              "sin datos nuevos no vuelve a correr")
+
+    print("4. Abstención (o02, pantallazo de ciudad)")
     o02 = RAIZ / "datos/prueba" / next(m for m in manifiesto if m["id"] == "o02")["archivo"]
     capas_antes = len(QgsProject.instance().mapLayers())
     panel.sel_archivo.setFilePath(str(o02))
@@ -169,7 +203,7 @@ def main() -> int:
     comprobar("Qué probar" in panel.texto.text(), "explica por qué y qué probar")
     comprobar(len(QgsProject.instance().mapLayers()) == capas_antes, "no agrega capas")
 
-    print("4. Cancelar")
+    print("5. Cancelar")
     panel.sel_archivo.setFilePath(str(mapa))
     panel.ubicar()
     for _ in range(20):

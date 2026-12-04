@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -84,6 +85,41 @@ class Opciones:
     dpi: int = 0  # 0: el valor por defecto del CLI
 
 
+# Datums que la persona puede indicar (los mismos nombres cortos que entiende `--datum`).
+DATUMS = [
+    ("wgs84", "WGS 84"), ("magna", "MAGNA-SIRGAS"), ("bogota", "Bogotá 1975"),
+    ("nad27", "NAD27"), ("nad83", "NAD83"), ("puerto-rico", "Puerto Rico"),
+]
+ESCALA_MIN, ESCALA_MAX = 100, 50_000_000
+
+
+@dataclass
+class Ayuda:
+    """Lo que la persona completa tras un resultado («Ayúdame a afinar»)."""
+
+    escala: int = 0  # 0: no la indicó
+    datum: str = ""  # nombre corto (magna, nad27…) o código EPSG geográfico
+    crs: str = ""
+    pais: str = ""
+    excluir: list[tuple[str, float, float]] = field(default_factory=list)
+
+    def vacia(self) -> bool:
+        return not (self.escala or self.datum or self.crs or self.pais or self.excluir)
+
+
+def combinar(anterior: Ayuda | None, nueva: Ayuda) -> Ayuda:
+    """Lo nuevo manda; lo que no se vuelve a indicar se conserva; los descartes se acumulan."""
+    a = anterior or Ayuda()
+    excluir = list(a.excluir) + [x for x in nueva.excluir if x not in a.excluir]
+    return Ayuda(escala=nueva.escala or a.escala, datum=nueva.datum.strip() or a.datum,
+                 crs=nueva.crs.strip() or a.crs, pais=nueva.pais.strip().upper() or a.pais, excluir=excluir)
+
+
+def _epsg(codigo: str) -> str:
+    codigo = codigo.strip()
+    return f"EPSG:{codigo}" if codigo.isdigit() else codigo
+
+
 def es_pdf(mapa: str | os.PathLike) -> bool:
     return Path(mapa).suffix.lower() == ".pdf"
 
@@ -98,17 +134,23 @@ def carpeta_salida_por_defecto(mapa: str | os.PathLike) -> Path:
 
 
 def construir_comando(ejecutable: str, mapa: str | os.PathLike, salida: str | os.PathLike,
-                      opciones: Opciones | None = None) -> list[str]:
+                      opciones: Opciones | None = None, ayuda: Ayuda | None = None) -> list[str]:
     o = opciones or Opciones()
+    h = ayuda or Ayuda()
     cmd = [ejecutable, "ubicar", str(mapa), "-o", str(salida), "--json"]
-    pais = o.pais.strip().upper()
+    pais = (h.pais or o.pais).strip().upper()  # lo indicado tras el resultado manda sobre las Opciones
     if pais:
         cmd += ["--pais", pais]
-    crs = o.crs.strip()
+    crs = _epsg(h.crs or o.crs)
     if crs:
-        if crs.isdigit():
-            crs = f"EPSG:{crs}"
         cmd += ["--crs", crs]
+    if h.escala:
+        cmd += ["--escala", str(int(h.escala))]
+    if h.datum.strip():
+        datum = h.datum.strip()
+        cmd += ["--datum", datum if datum.lower() in dict(DATUMS) else _epsg(datum)]
+    # con «=», un texto que empieza por «-» (p. ej. «-74.5») no se confunde con una opción
+    cmd += [f"--excluir={t}@{c:.1f},{f:.1f}" for t, c, f in h.excluir]
     if o.sin_toponimos:
         cmd.append("--sin-toponimos")
     if es_pdf(mapa):
@@ -156,6 +198,8 @@ class Resultado:
     alto: int = 0
     segundos: float = 0.0
     codigo: int | None = None
+    preguntas: list[str] = field(default_factory=list)  # "escala", "datum", "crs", "pais"
+    indicado: list[str] = field(default_factory=list)  # lo que indicó la persona, ya redactado
 
     @property
     def ubicado(self) -> bool:
@@ -210,7 +254,9 @@ def desde_dict(d: dict, codigo: int | None = None) -> Resultado:
         aptitud=d.get("aptitud"), aptitud_texto=str(d.get("aptitud_texto") or ""), motivos=[str(m) for m in d.get("motivos") or []],
         puntos=puntos, archivos=[str(a) for a in d.get("archivos") or []], entrada=d.get("entrada"),
         ancho=int(d.get("ancho") or 0), alto=int(d.get("alto") or 0),
-        segundos=float(d.get("segundos") or 0.0), codigo=codigo)
+        segundos=float(d.get("segundos") or 0.0), codigo=codigo,
+        preguntas=[str(q) for q in d.get("preguntas") or [] if q in PREGUNTAS],
+        indicado=[str(x) for x in d.get("indicado") or []])
 
 
 def interpretar_salida(stdout: str, codigo: int | None, stderr: str = "") -> Resultado:
@@ -272,6 +318,20 @@ APTITUDES = {
 }
 
 
+PREGUNTAS = {
+    "escala": "Escala del mapa",
+    "datum": "Datum de la cuadrícula",
+    "crs": "Sistema (CRS)",
+    "pais": "País del mapa",
+}
+
+
+def texto_indicado(res: Resultado) -> str:
+    """«escala 1:250 000 · datum NAD27»: lo que indicó la persona, sin repetir «por ti»."""
+    limpio = [re.sub(r"\s*\(indicad[oa] por ti\)", "", x).removesuffix(" por ti") for x in res.indicado]
+    return " · ".join(limpio)
+
+
 def resumen(res: Resultado) -> list[tuple[str, str]]:
     """Pares (etiqueta, valor) para mostrar un resultado ubicado."""
     usados = sum(p.usado for p in res.puntos)
@@ -296,10 +356,11 @@ def sugerencias(res: Resultado, opciones: Opciones | None, mapa: str | os.PathLi
     o = opciones or Opciones()
     texto = " ".join(res.motivos).lower()
     s: list[str] = []
-    if ("--crs" in texto or "sistema de coordenadas" in texto) and not o.crs:
+    # lo que se pregunta en «Ayúdame a afinar» no se repite aquí
+    if ("--crs" in texto or "sistema de coordenadas" in texto) and not o.crs and "crs" not in res.preguntas:
         s.append("Si el mapa usa coordenadas planas y no dice su sistema, indícalo en Opciones › CRS "
                  "(p. ej. EPSG:9377 para el origen nacional de Colombia).")
-    if not o.pais and not o.sin_toponimos:
+    if not o.pais and not o.sin_toponimos and "pais" not in res.preguntas:
         s.append("Si el mapa no tiene cuadrícula, indica el país en Opciones (p. ej. CO): "
                  "los topónimos se buscan con más precisión.")
     if o.sin_toponimos:

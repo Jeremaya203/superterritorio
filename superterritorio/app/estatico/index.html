@@ -18,7 +18,6 @@
 <body data-fase="inicio">
 <a class="saltar" href="#principal">Saltar al contenido</a>
 
-
 <header class="marca vidrio">
   <span class="marca__logo"><img src="/estatico/logo.svg" alt="" width="32" height="32"></span>
   <span class="marca__nombre">superterritorio</span>
@@ -93,6 +92,7 @@
 
   <!-- 3. Resultado -->
   <section class="tarjeta vidrio panel" id="panel" aria-labelledby="titulo-panel" hidden>
+    <div class="panel__cuerpo" id="panel-cuerpo">
     <div class="panel__cabeza">
       <p class="etiqueta" id="panel-etiqueta">Ubicado</p>
       <h2 id="titulo-panel" class="titular titular--medio" tabindex="-1"></h2>
@@ -107,18 +107,79 @@
       <p class="aptitud__texto" id="aptitud-texto"></p>
     </div>
 
+    <p class="indicado" id="indicado" hidden></p>
+
     <div class="bloque" id="bloque-opacidad">
       <label class="control" for="opacidad"><span class="etiqueta etiqueta--suave">Opacidad de tu mapa</span>
         <output id="opacidad-valor" class="mono" for="opacidad">85 %</output></label>
       <input type="range" id="opacidad" min="0" max="100" value="85">
-      <p class="leyenda"><span class="punto punto--usado" aria-hidden="true"></span>Usado en el ajuste
-        <span class="punto punto--descartado" aria-hidden="true"></span>Descartado</p>
+      <p class="leyenda"><span><span class="punto punto--usado" aria-hidden="true"></span>Usado en el ajuste</span>
+        <span><span class="punto punto--descartado" aria-hidden="true"></span>Descartado</span>
+        <span><span class="punto punto--tuyo" aria-hidden="true"></span>Descartado por ti</span></p>
+      <p class="leyenda leyenda--nota">Toca un punto del mapa o de la tabla para descartarlo.</p>
     </div>
 
     <div class="bloque" id="bloque-motivos" hidden>
       <h3 class="etiqueta etiqueta--suave" id="motivos-titulo">Advertencias</h3>
       <ul class="lista" id="motivos"></ul>
     </div>
+
+    <form class="bloque afinar" id="bloque-afinar" aria-labelledby="afinar-titulo" novalidate hidden>
+      <h3 class="etiqueta etiqueta--suave" id="afinar-titulo">Ayúdame a afinar</h3>
+      <p class="afinar__bajada" id="afinar-bajada"></p>
+      <div class="afinar__campos">
+        <div class="campo" data-pregunta="escala" hidden>
+          <label class="campo__nombre" for="af-escala">Escala del mapa</label>
+          <span class="afinar__escala"><span class="mono" aria-hidden="true">1:</span>
+            <input id="af-escala" class="mono" inputmode="numeric" autocomplete="off" spellcheck="false"
+                   placeholder="25 000" aria-describedby="af-escala-ayuda"></span>
+          <span class="campo__ayuda" id="af-escala-ayuda">La puedes leer en la leyenda o el margen.</span>
+        </div>
+        <div class="campo" data-pregunta="datum" hidden>
+          <label class="campo__nombre" for="af-datum">Datum de la cuadrícula</label>
+          <select id="af-datum" aria-describedby="af-datum-ayuda">
+            <option value="">No lo sé (se asume WGS 84)</option>
+            <option value="wgs84">WGS 84</option>
+            <option value="magna">MAGNA-SIRGAS</option>
+            <option value="bogota">Bogotá 1975</option>
+            <option value="nad27">NAD27</option>
+            <option value="nad83">NAD83</option>
+            <option value="puerto-rico">Puerto Rico</option>
+            <option value="otro">Otro (código EPSG)</option>
+          </select>
+          <input id="af-datum-epsg" class="mono" placeholder="EPSG:4686" autocomplete="off" spellcheck="false"
+                 aria-label="Código EPSG del datum" hidden>
+          <span class="campo__ayuda" id="af-datum-ayuda">Suele estar en la leyenda, junto a la proyección.</span>
+        </div>
+        <div class="campo" data-pregunta="crs" hidden>
+          <label class="campo__nombre" for="af-crs">Sistema de las coordenadas planas</label>
+          <input id="af-crs" class="mono" list="af-crs-lista" placeholder="EPSG:9377" autocomplete="off"
+                 spellcheck="false" aria-describedby="af-crs-ayuda">
+          <datalist id="af-crs-lista">
+            <option value="EPSG:9377">Origen nacional CTM12 (Colombia)</option>
+            <option value="EPSG:3116">MAGNA-SIRGAS / Colombia Bogotá</option>
+            <option value="EPSG:32617">UTM 17 N (WGS 84)</option>
+            <option value="EPSG:32618">UTM 18 N (WGS 84)</option>
+            <option value="EPSG:32619">UTM 19 N (WGS 84)</option>
+          </datalist>
+          <span class="campo__ayuda" id="af-crs-ayuda">Por ejemplo EPSG:9377 (origen nacional CTM12) o EPSG:32618 (UTM 18 N).</span>
+        </div>
+        <div class="campo" data-pregunta="pais" hidden>
+          <label class="campo__nombre" for="af-pais">País del mapa</label>
+          <select id="af-pais" aria-describedby="af-pais-ayuda"></select>
+          <span class="campo__ayuda" id="af-pais-ayuda">Busca los nombres de lugares en el nomenclátor de ese país (la primera vez se descarga).</span>
+        </div>
+      </div>
+      <p class="afinar__descartes" id="afinar-descartes" hidden>
+        <span id="afinar-descartes-texto"></span>
+        <button type="button" class="enlace-boton" id="recuperar">Recuperarlos</button>
+      </p>
+      <p class="aviso aviso--panel" id="afinar-error" role="alert" hidden></p>
+      <div class="afinar__accion">
+        <button type="submit" class="boton" id="volver-a-ubicar">Volver a ubicar</button>
+        <p class="afinar__estado" id="afinar-estado" role="status" aria-live="polite"></p>
+      </div>
+    </form>
 
     <div class="bloque" id="bloque-sugerencias" hidden>
       <h3 class="etiqueta etiqueta--suave">Qué probar</h3>
@@ -130,7 +191,7 @@
       <summary><span class="etiqueta etiqueta--suave">Puntos de control</span></summary>
       <div class="tabla-envoltura">
         <table class="tabla">
-          <thead><tr><th scope="col">Texto leído</th><th scope="col">Eje</th><th scope="col">Residuo</th></tr></thead>
+          <thead><tr><th scope="col">Texto leído</th><th scope="col">Eje</th><th scope="col">Residuo</th><th scope="col"><span class="sr">Descartar</span></th></tr></thead>
           <tbody id="tabla-puntos"></tbody>
         </table>
       </div>
@@ -143,6 +204,7 @@
     </div>
 
     <button type="button" class="boton boton--fantasma" id="otro">Ubicar otro mapa</button>
+    </div>
   </section>
 </main>
 

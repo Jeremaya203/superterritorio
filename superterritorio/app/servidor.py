@@ -3,7 +3,9 @@
 Flujo: el navegador sube el mapa (`POST /api/ubicar`, multipart) y recibe el
 id de un trabajo; consulta su etapa (`GET /api/trabajo/<id>`) mientras se lee
 el texto y se ajusta; al terminar, el mismo JSON trae el resultado y los
-enlaces de descarga. Todo queda en un directorio temporal que se borra al
+enlaces de descarga. Si la persona completa lo que la máquina no pudo leer
+(escala, datum, sistema, país) o descarta puntos, `POST /api/reubicar/<id>`
+(JSON) vuelve a ajustar con los textos ya leídos, sin repetir el OCR. Todo queda en un directorio temporal que se borra al
 cerrar. Nada sale del equipo: las teselas del mapa base las pide el navegador.
 """
 
@@ -34,7 +36,8 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 from .. import imagen, ocr, salidas
-from ..modelos import Resultado
+from ..crs import DATUMS, datum_indicado
+from ..modelos import Resultado, Texto
 from ..ubicar import ubicar_imagen
 
 ESTATICO = Path(__file__).parent / "estatico"
@@ -43,6 +46,8 @@ LADO_SUPERPOSICION = 2048
 LADO_VISTA = 1600
 EXTENSIONES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".gif", ".bmp", ".webp", ".pdf"}
 TRABAJOS_MAX = 30  # los más viejos se borran
+MAX_AYUDA = 256 * 1024  # cuerpo JSON de /api/reubicar
+MAX_EXCLUIR = 500
 
 _NOMBRE = re.compile(r"^[\w\-][\w.\-]{0,159}$")
 _ID = re.compile(r"^[0-9a-f]{32}$")
@@ -80,6 +85,13 @@ class Trabajo:
     resultado: dict | None = None
     error: str | None = None
     creado: float = field(default_factory=time.monotonic)
+    # para volver a ubicar sin repetir el OCR
+    entrada: Path | None = None
+    op: dict = field(default_factory=dict)
+    textos: list[Texto] | None = None
+    ayuda: dict = field(default_factory=dict)  # lo último que indicó la persona
+    version: int = 0
+    rehaciendo: threading.Lock = field(default_factory=threading.Lock)  # un recálculo a la vez por trabajo
 
     def estado(self) -> dict:
         d = {"id": self.id, "nombre": self.nombre, "etapa": self.etapa,
@@ -148,17 +160,9 @@ def procesar(alm: Almacen, t: Trabajo, entrada: Path, op: dict) -> None:
             t.etapa = "ajustando"
             res = ubicar_imagen(img, op["ocr"], op["crs"], op["pais"], op["toponimos"], textos=textos)
             res.segundos = time.perf_counter() - t0
-            salida = t.carpeta / "salida"
-            salidas.escribir(res, img, entrada, salida)
-            imagenes = [p for p in salida.iterdir() if p.stem == entrada.stem and p.suffix.lower() in EXTENSIONES]
-            if not imagenes and entrada.suffix.lower() != ".pdf":
-                shutil.copy2(entrada, salida / entrada.name)
-            elif not imagenes:  # PDF sin ubicar: se entrega la página rasterizada
-                Image.fromarray(img).save(salida / f"{entrada.stem}.png")
-            sobre = None
-            if res.estado == "ubicado":
-                sobre = superposicion(res, img, t.carpeta / "interno" / "superposicion.png")
-            t.resultado = resumen(t, res, img, salida, sobre, op)
+            t.entrada, t.op, t.textos = entrada, op, textos
+            np.save(t.carpeta / "interno" / "imagen.npy", img)
+            t.resultado = publicar(t, res, img)
             t.etapa = "listo"
         except (UnidentifiedImageError, Image.DecompressionBombError):
             t.error = "No pude abrir el archivo como imagen. Prueba con PNG, JPEG, TIFF o PDF."
@@ -170,6 +174,120 @@ def procesar(alm: Almacen, t: Trabajo, entrada: Path, op: dict) -> None:
             traceback.print_exc(file=sys.stderr)
             t.error = f"Algo falló al procesar el mapa ({type(e).__name__}: {e})."
             t.etapa = "error"
+
+
+def publicar(t: Trabajo, res: Resultado, img: np.ndarray) -> dict:
+    """Escribe las salidas del trabajo (reemplazando las anteriores) y devuelve el resumen JSON."""
+    entrada = t.entrada
+    nueva = t.carpeta / "salida.nueva"
+    shutil.rmtree(nueva, ignore_errors=True)
+    salidas.escribir(res, img, entrada, nueva)
+    imagenes = [p for p in nueva.iterdir() if p.stem == entrada.stem and p.suffix.lower() in EXTENSIONES]
+    if not imagenes and entrada.suffix.lower() != ".pdf":
+        shutil.copy2(entrada, nueva / entrada.name)
+    elif not imagenes:  # PDF sin ubicar: se entrega la página rasterizada
+        Image.fromarray(img).save(nueva / f"{entrada.stem}.png")
+    sobre = None
+    png = t.carpeta / "interno" / "superposicion.png"
+    if res.estado == "ubicado":
+        sobre = superposicion(res, img, png)
+    else:
+        png.unlink(missing_ok=True)
+    # se reemplaza la carpeta entera: si el nuevo resultado es una abstención no quedan world files viejos
+    salida, vieja = t.carpeta / "salida", t.carpeta / "salida.vieja"
+    shutil.rmtree(vieja, ignore_errors=True)
+    if salida.exists():
+        salida.rename(vieja)
+    nueva.rename(salida)
+    shutil.rmtree(vieja, ignore_errors=True)
+    t.version += 1
+    return resumen(t, res, img, salida, sobre, {**t.op, **{k: v for k, v in t.ayuda.items() if k in ("crs", "pais")}})
+
+
+def ayuda_valida(datos) -> dict:
+    """Valida lo que la persona indica en «Ayúdame a afinar». Lanza ValueError con un mensaje para ella."""
+    if not isinstance(datos, dict):
+        raise ValueError("Se esperaba un objeto JSON.")
+    desconocidas = set(datos) - {"escala", "datum", "crs", "pais", "excluir"}
+    if desconocidas:
+        raise ValueError(f"Campo desconocido: {sorted(desconocidas)[0]}.")
+    a: dict = {}
+
+    def texto(k: str, largo: int = 120) -> str | None:
+        v = datos.get(k)
+        if v is None or v == "":
+            return None
+        if not isinstance(v, str) or len(v) > largo:
+            raise ValueError(f"«{k}» no es válido.")
+        return v.strip() or None
+
+    if "escala" in datos:
+        v = datos["escala"]
+        if v is None or v == "":
+            a["escala"] = None
+        elif isinstance(v, bool) or not isinstance(v, int) or not 100 <= v <= 50_000_000:
+            raise ValueError("La escala va como el número después de «1:», entre 100 y 50 000 000 "
+                             "(por ejemplo 25000).")
+        else:
+            a["escala"] = v
+    if "datum" in datos:
+        v = texto("datum")
+        if v is None:
+            a["datum"] = None
+        else:
+            try:
+                a["datum"] = datum_indicado(v)
+            except Exception:  # noqa: BLE001
+                raise ValueError(f"No reconozco el datum «{v}». Elige uno de la lista o escribe un código "
+                                 "EPSG geográfico (por ejemplo EPSG:4686).") from None
+    if "crs" in datos:
+        v = texto("crs")
+        if v is not None:
+            from pyproj import CRS
+
+            try:
+                CRS.from_user_input(v)
+            except Exception:  # noqa: BLE001
+                raise ValueError(f"No reconozco el sistema de coordenadas «{v}». "
+                                 "Prueba con un código EPSG, por ejemplo EPSG:9377.") from None
+        a["crs"] = v
+    if "pais" in datos:
+        v = texto("pais", 8)
+        v = v.upper() if v else None
+        if v and not _PAIS.match(v):
+            raise ValueError("El país va como código de dos letras (por ejemplo CO).")
+        a["pais"] = v
+    if "excluir" in datos:
+        v = datos["excluir"]
+        if v is None:
+            v = []
+        if not isinstance(v, list) or len(v) > MAX_EXCLUIR:
+            raise ValueError(f"«excluir» va como una lista de hasta {MAX_EXCLUIR} puntos.")
+        excluir = []
+        for x in v:
+            if (not isinstance(x, list) or len(x) != 3 or not isinstance(x[0], str) or len(x[0]) > 200
+                    or not all(isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n)
+                               for n in x[1:])):
+                raise ValueError("Cada punto a descartar va como [texto, columna, fila].")
+            excluir.append((x[0], float(x[1]), float(x[2])))
+        a["excluir"] = excluir
+    return a
+
+
+def reubicar(t: Trabajo, nueva: dict) -> dict:
+    """Vuelve a ubicar con los textos ya leídos y lo que indicó la persona (sin OCR)."""
+    with t.rehaciendo:
+        ayuda = {**t.ayuda, **nueva}
+        t0 = time.perf_counter()
+        img = np.load(t.carpeta / "interno" / "imagen.npy")
+        op = t.op
+        res = ubicar_imagen(img, op["ocr"], ayuda.get("crs") or op["crs"], ayuda.get("pais") or op["pais"],
+                            op["toponimos"], textos=t.textos, escala=ayuda.get("escala"),
+                            datum=ayuda.get("datum"), excluir=ayuda.get("excluir") or None)
+        res.segundos = time.perf_counter() - t0
+        t.ayuda = ayuda
+        t.resultado = publicar(t, res, img)
+        return t.estado()
 
 
 def _vista(img: np.ndarray, destino: Path) -> None:
@@ -268,14 +386,16 @@ def en_llano(m: str) -> str:
 
 
 def sugerencias(res: Resultado, op: dict) -> list[str]:
+    """Qué probar tras una abstención. Lo que se puede indicar en «Ayúdame a afinar»
+    (sistema, país) no se repite aquí."""
     if res.estado == "ubicado":
         return []
     texto = " ".join(res.motivos)
     s = []
-    if "--crs" in texto and not op["crs"]:
+    if "--crs" in texto and not op["crs"] and "crs" not in res.preguntas:
         s.append("Indica el sistema de coordenadas del mapa en Opciones (por ejemplo EPSG:9377 para el origen "
                  "nacional de Colombia, o EPSG:32618 para UTM 18 N).")
-    if op["toponimos"] and not op["pais"]:
+    if op["toponimos"] and not op["pais"] and "pais" not in res.preguntas:
         s.append("Indica el país en Opciones: el nomenclátor de un país tiene muchos más lugares que la lista "
                  "mundial de ciudades.")
     if not op["toponimos"]:
@@ -333,9 +453,16 @@ def resumen(t: Trabajo, res: Resultado, img: np.ndarray, salida: Path, sobre: di
         "alto": alto,
         "motivos": [en_llano(m) for m in res.motivos],
         "sugerencias": sugerencias(res, op),
+        # vale la pena volver a Opciones (repite el OCR) solo si algo de allá puede cambiar el resultado
+        "reabrir_opciones": res.estado != "ubicado" and (not op["toponimos"] or res.textos_leidos < 5),
+        "preguntas": list(res.preguntas),
+        "indicado": list(res.indicado),
+        "ayuda": {k: (v if k != "excluir" else [list(x) for x in v]) for k, v in t.ayuda.items() if v},
         "puntos": puntos,
         "vista": f"/api/interno/{t.id}/vista.jpg",
-        "superposicion": None if sobre is None else {**sobre, "url": f"/api/interno/{t.id}/superposicion.png"},
+        # ?v= evita que el navegador reutilice la superposición anterior tras volver a ubicar
+        "superposicion": None if sobre is None else {
+            **sobre, "url": f"/api/interno/{t.id}/superposicion.png?v={t.version}"},
         "archivos": [{"nombre": p.name, "bytes": p.stat().st_size, "para": _para(p.name),
                       "url": f"/api/resultado/{t.id}/{p.name}"} for p in archivos],
         "zip": f"/api/resultado/{t.id}.zip",
@@ -503,7 +630,11 @@ class Manejador(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         if not self._host_valido() or not self._origen_valido():
             return self._error(HTTPStatus.FORBIDDEN, "Origen no permitido.")
-        if urlsplit(self.path).path != "/api/ubicar":
+        ruta = urlsplit(self.path).path
+        partes = ruta.strip("/").split("/")
+        if len(partes) == 3 and partes[:2] == ["api", "reubicar"]:
+            return self._reubicar(partes[2])
+        if ruta != "/api/ubicar":
             return self._error(404, "No existe.")
         try:
             largo = int(self.headers.get("Content-Length") or "")
@@ -531,6 +662,33 @@ class Manejador(BaseHTTPRequestHandler):
         entrada.write_bytes(datos)
         threading.Thread(target=procesar, args=(self.almacen, t, entrada, op), daemon=True).start()
         return self._json(t.estado(), HTTPStatus.ACCEPTED)
+
+    def _reubicar(self, id_: str) -> None:
+        t = self.almacen.get(id_)
+        if not t or t.etapa != "listo" or t.textos is None:
+            return self._error(404, "Trabajo desconocido o sin terminar.")
+        # solo JSON: un formulario de otro sitio no puede mandarlo sin una consulta previa (CORS)
+        if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
+            return self._error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Se esperaba application/json.")
+        try:
+            largo = int(self.headers.get("Content-Length") or "")
+        except ValueError:
+            return self._error(HTTPStatus.LENGTH_REQUIRED, "Falta Content-Length.")
+        if largo > MAX_AYUDA:
+            self.close_connection = True
+            return self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "La petición es demasiado grande.")
+        try:
+            ayuda = ayuda_valida(json.loads(self.rfile.read(largo) or b"{}"))
+        except json.JSONDecodeError:
+            return self._error(HTTPStatus.BAD_REQUEST, "JSON ilegible.")
+        except ValueError as e:
+            return self._error(HTTPStatus.BAD_REQUEST, str(e))
+        try:
+            return self._json(reubicar(t, ayuda))
+        except Exception as e:  # noqa: BLE001 — la interfaz debe decir algo
+            traceback.print_exc(file=sys.stderr)
+            return self._error(HTTPStatus.INTERNAL_SERVER_ERROR,
+                               f"No pude volver a ubicarlo ({type(e).__name__}: {e}).")
 
     def _zip(self, t: Trabajo) -> None:
         buf = io.BytesIO()

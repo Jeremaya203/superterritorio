@@ -214,6 +214,12 @@ OSM_VISTAS = [
     dict(id="o03", nombre="Eje Cafetero", centro=(4.9000, -75.6000), z=10, tam=(900, 900), ui=False, variante="regional"),
     dict(id="o04", nombre="Costa Caribe (Cartagena–Barranquilla)", centro=(10.6500, -75.1500), z=9, tam=(1000, 700), ui=True, variante="regional-pantallazo"),
     dict(id="o05", nombre="Boyacá (Tunja y alrededores)", centro=(5.5500, -73.3500), z=11, tam=(1000, 700), ui=False, variante="regional"),
+    # Control: mapas de ciudad agregados después de afinar el nomenclátor fino con o01 y o02.
+    # Se miden una sola vez y no se usan para ajustar parámetros.
+    dict(id="o06", nombre="Cali, centro", centro=(3.4500, -76.5320), z=15, tam=(1000, 700), ui=False, variante="ciudad-control"),
+    dict(id="o07", nombre="Bucaramanga", centro=(7.1190, -73.1220), z=14, tam=(1000, 700), ui=True, variante="ciudad-control"),
+    dict(id="o08", nombre="Barranquilla, centro", centro=(10.9900, -74.7950), z=14, tam=(1000, 700), ui=False, variante="ciudad-control"),
+    dict(id="o09", nombre="Pereira, centro", centro=(4.8130, -75.6950), z=15, tam=(1000, 700), ui=False, variante="ciudad-control"),
 ]
 OSM_MAX_TESELAS = 100
 

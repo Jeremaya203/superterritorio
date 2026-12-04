@@ -11,6 +11,7 @@ El nomenclátor se descarga una vez y queda en caché (~/.cache/superterritorio)
 from __future__ import annotations
 
 import csv
+import gzip
 import io
 import math
 import os
@@ -61,11 +62,29 @@ class Lugar:
     poblacion: int
 
 
+# prefijos genéricos que un mapa puede escribir o no («Cerro de Monserrate» / «Monserrate»)
+_PREFIJOS = re.compile(
+    r"^(localidad|barrio|sector|urbanizacion|cerro|pico|alto|loma|estacion)( de| del| el| la| los| las)? "
+)
+
+
+def _variantes(n: str) -> set[str]:
+    sin = _PREFIJOS.sub("", n)
+    return {n, sin} if len(sin) >= 4 else {n}
+
+
 @lru_cache(maxsize=4)
 def nomenclator(pais: str | None) -> dict[str, list[Lugar]]:
-    """Índice nombre normalizado → lugares. pais=None usa cities15000 (mundo)."""
+    """Índice nombre normalizado → lugares. pais=None usa cities15000 (mundo).
+
+    Con un país, además de GeoNames se carga, si viene en el paquete, el
+    nomenclátor fino de OpenStreetMap (barrios y cerros, `XX-osm.tsv.gz`).
+    Los homónimos se conservan todos: el recorte se hace al ubicar, según el
+    resto de nombres leídos (ver `_podar`).
+    """
     nombre = pais.upper() if pais else "cities15000"
-    incluido = Path(__file__).parent / "nomenclator" / f"{nombre}.zip"  # ver nomenclator/NOTICE.md
+    carpeta = Path(__file__).parent / "nomenclator"  # ver nomenclator/NOTICE.md
+    incluido = carpeta / f"{nombre}.zip"
     ruta = incluido if incluido.exists() else cache_dir() / f"{nombre}.zip"
     if not ruta.exists():
         req = urllib.request.Request(URL_GEONAMES.format(nombre=nombre), headers={"User-Agent": "superterritorio"})
@@ -73,20 +92,91 @@ def nomenclator(pais: str | None) -> dict[str, list[Lugar]]:
             f.write(r.read())
         ruta.with_suffix(".tmp").rename(ruta)
     indice: dict[str, list[Lugar]] = {}
+
+    def agregar(nombres, lugar):
+        claves = set()
+        for n in nombres:
+            claves |= _variantes(normalizar(n))
+        for n in claves:
+            if len(n) >= 4:
+                indice.setdefault(n, []).append(lugar)
+
     with zipfile.ZipFile(ruta) as z:
         with z.open(f"{nombre}.txt") as f:
             lector = csv.reader(io.TextIOWrapper(f, encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE)
             for fila in lector:
                 if len(fila) < 15 or fila[6] not in ("P", "A", "H", "L", "T", "S"):
                     continue
-                lugar = Lugar(fila[1], float(fila[5]), float(fila[4]), fila[6], int(fila[14] or 0))
-                for n in {normalizar(fila[1]), normalizar(fila[2])}:
-                    if len(n) >= 4:
-                        indice.setdefault(n, []).append(lugar)
-    for n, lugares in indice.items():
+                agregar((fila[1], fila[2]), Lugar(fila[1], float(fila[5]), float(fila[4]), fila[6], int(fila[14] or 0)))
+    fino = carpeta / f"{nombre}-osm.tsv.gz"
+    if pais and fino.exists():
+        with gzip.open(fino, "rt", encoding="utf-8") as f:
+            next(f)
+            for linea in f:
+                nom, otros, lon, lat, clase = linea.rstrip("\n").split("\t")
+                agregar([nom] + (otros.split("|") if otros else []), Lugar(nom, float(lon), float(lat), clase, 0))
+    for lugares in indice.values():
         lugares.sort(key=lambda l: (l.clase != "P", -l.poblacion))
-        del lugares[MAX_CANDIDATOS:]
     return indice
+
+
+def _podar(obs: list[tuple[Texto, list[Lugar]]]) -> list[tuple[Texto, list[Lugar]]]:
+    """Deja a lo sumo MAX_CANDIDATOS lugares por nombre, prefiriendo los que tienen cerca
+    lugares de otros nombres leídos: en un mapa de ciudad, el «San Francisco» correcto es
+    el que queda junto a «Las Aguas» y «La Candelaria», no el de otro departamento."""
+    celda = 0.1  # grados, unos 11 km
+    vecinos: dict[tuple[int, int], set[int]] = {}
+    for k, (_, ls) in enumerate(obs):
+        for l in ls:
+            ci, cj = int(math.floor(l.lon / celda)), int(math.floor(l.lat / celda))
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1):
+                    vecinos.setdefault((ci + di, cj + dj), set()).add(k)
+    podados = []
+    for k, (t, ls) in enumerate(obs):
+        if len(ls) > MAX_CANDIDATOS:
+            def apoyo(l):
+                return len(vecinos[(int(math.floor(l.lon / celda)), int(math.floor(l.lat / celda)))] - {k})
+            ls = sorted(ls, key=lambda l: (-apoyo(l), l.clase != "P", -l.poblacion))[:MAX_CANDIDATOS]
+        podados.append((t, ls))
+    return podados
+
+
+def _unir_lineas(textos: list[Texto]) -> list[tuple[Texto, list[Texto]]]:
+    """Nombres partidos en dos o tres renglones («Cerro El» / «Volador»): devuelve
+    (texto unido, partes) para cada pila de renglones centrados uno bajo otro."""
+    def debajo(a: Texto, b: Texto) -> bool:
+        (ca, fa), (cb, fb) = a.centro, b.centro
+        h = max(a.alto, b.alto, 1.0)
+        return (0.4 * h < fb - fa < 1.8 * h and abs(ca - cb) < 0.35 * max(a.ancho, b.ancho)
+                and 0.6 < a.alto / max(b.alto, 1.0) < 1.67)
+
+    def unir(partes: list[Texto]) -> Texto:
+        xs = [p[0] for t in partes for p in t.caja]
+        ys = [p[1] for t in partes for p in t.caja]
+        caja = ((min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys)))
+        return Texto(" ".join(t.texto for t in partes), caja, min(t.confianza for t in partes))
+
+    pilas = []
+    for a in textos:
+        for b in textos:
+            if a is not b and debajo(a, b):
+                pilas.append([a, b])
+                for c in textos:
+                    if c is not a and c is not b and debajo(b, c):
+                        pilas.append([a, b, c])
+    pilas.sort(key=len, reverse=True)  # primero las de tres renglones
+    return [(unir(p), p) for p in pilas]
+
+
+def _buscar(indice, n: str):
+    for v in sorted(_variantes(n), key=len, reverse=True):
+        if v in _VACIAS:
+            continue
+        lugares = indice.get(v) or indice.get(re.sub(r"^(rio|quebrada|cano|laguna) ", "", v))
+        if lugares:
+            return lugares
+    return None
 
 
 def _similitud(px: np.ndarray, mapa: np.ndarray) -> np.ndarray:
@@ -175,15 +265,26 @@ def ubicar(textos: list[Texto], ancho: int, alto: int, pais: str | None, semilla
         return None, [], [f"No se pudo cargar el nomenclátor GeoNames ({e})."]
 
     obs = []  # (texto, [lugares])
-    vistos = set()
-    for t in textos:
+    vistos: set[str] = set()
+    usados: set[int] = set()  # renglones ya consumidos por un nombre de varias líneas
+
+    def probar(t: Texto) -> bool:
         n = normalizar(t.texto)
-        if t.confianza < 0.7 or len(n) < 4 or n in _VACIAS or n.replace(" ", "").isdigit():
-            continue
-        lugares = indice.get(n) or indice.get(re.sub(r"^(rio|quebrada|cano|laguna|cerro) ", "", n))
-        if lugares and n not in vistos:
+        if t.confianza < 0.7 or len(n) < 4 or n in _VACIAS or n.replace(" ", "").isdigit() or n in vistos:
+            return False
+        lugares = _buscar(indice, n)
+        if lugares:
             vistos.add(n)
             obs.append((t, lugares))
+        return bool(lugares)
+
+    for unido, partes in _unir_lineas(textos):
+        if not any(id(p) in usados for p in partes) and probar(unido):
+            usados |= {id(p) for p in partes}
+    for t in textos:
+        if id(t) not in usados:
+            probar(t)
+    obs = _podar(obs)
     if len(obs) < MIN_COINCIDENCIAS:
         return None, [], [f"Solo {len(obs)} textos coinciden con lugares conocidos; se necesitan {MIN_COINCIDENCIAS}."]
 

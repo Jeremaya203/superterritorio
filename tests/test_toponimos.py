@@ -105,3 +105,39 @@ def test_ajuste_fino_descarta_un_nombre_corrido(monkeypatch):
     xe = res.geotransform[0] + cx * res.geotransform[1] + cy * res.geotransform[2]
     ye = res.geotransform[3] + cx * res.geotransform[4] + cy * res.geotransform[5]
     assert np.hypot(xe - (x0 + cx * s), ye - (y0 - cy * s)) / s < 2
+
+
+def test_une_nombres_en_varios_renglones():
+    from superterritorio.toponimos import _unir_lineas
+
+    def t(txt, c, f):
+        return Texto(txt, ((c - 30, f - 6), (c + 30, f - 6), (c + 30, f + 6), (c - 30, f + 6)), 0.95)
+
+    partes = [t("Cerro El", 500, 200), t("Volador", 502, 213), t("Calle 62", 800, 200)]
+    unidos = {u.texto for u, _ in _unir_lineas(partes)}
+    assert "Cerro El Volador" in unidos
+    assert not any("Calle 62" in u for u in unidos)  # al lado, no debajo
+
+
+def test_prefijo_generico_opcional(monkeypatch):
+    """«Cerro de Monserrate» en el mapa encuentra «Monserrate» en el nomenclátor y viceversa."""
+    from superterritorio.toponimos import _buscar, _variantes
+
+    ind = {}
+    for v in _variantes(normalizar("Monserrate")):
+        ind[v] = [Lugar("Monserrate", -74.05, 4.6, "T", 0)]
+    assert _buscar(ind, normalizar("Cerro de Monserrate"))
+    assert "monserrate" in _variantes(normalizar("Cerro de Monserrate"))
+
+
+def test_poda_prefiere_el_homonimo_con_vecinos():
+    """Con muchos «San Francisco», se queda el que tiene cerca otros nombres leídos."""
+    from superterritorio.toponimos import MAX_CANDIDATOS, _podar
+
+    lejanos = [Lugar("San Francisco", -70.0 - k * 0.5, 8.0, "L", 0) for k in range(20)]
+    correcto = Lugar("San Francisco", -74.07, 4.60, "B", 0)
+    vecino = Lugar("Las Aguas", -74.066, 4.602, "B", 0)
+    caja = ((0, 0), (10, 0), (10, 10), (0, 10))
+    obs = [(Texto("San Francisco", caja, 0.9), lejanos + [correcto]), (Texto("Las Aguas", caja, 0.9), [vecino])]
+    podados = _podar(obs)
+    assert len(podados[0][1]) == MAX_CANDIDATOS and podados[0][1][0] == correcto

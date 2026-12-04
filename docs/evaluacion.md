@@ -1,8 +1,8 @@
 # Evaluación (2026-12-04)
 
-27 mapas con georreferencia verdadera conocida: 10 hojas topográficas históricas del USGS
+31 mapas con georreferencia verdadera conocida: 10 hojas topográficas históricas del USGS
 (dominio público; 5 de Puerto Rico, con topónimos en español), 12 mapas sintéticos de Colombia
-y 5 pantallazos de OpenStreetMap. El conjunto se regenera con `herramientas/descargar_prueba.py`
+y 9 pantallazos de OpenStreetMap (4 de ellos, o06–o09, de control: ver abajo). El conjunto se regenera con `herramientas/descargar_prueba.py`
 y `herramientas/generar_sinteticos.py`; las imágenes no van en el repositorio.
 
 El error se mide así: se transforma una malla de 5 × 5 píxeles con la georreferencia estimada y
@@ -16,15 +16,32 @@ típico de los demás. Con eso el error mediano por topónimos bajó en s10 de 3
 1,4 km a 294 m y en los pantallazos de OpenStreetMap de 316–466 m a 32–181 m; los mapas con
 cuadrícula no cambian. El umbral (3 veces y un piso de 10 px) se fijó de antemano, no se afinó.
 
+**Cambio del 2026-12-04, nomenclátor fino de OpenStreetMap:** GeoNames no trae los barrios ni
+los cerros que rotulan un mapa de ciudad, así que o01 (Bogotá, centro) y o02 (Medellín, centro)
+se abstenían. Ahora, con `--pais CO`, también se buscan 61 681 barrios, sectores, veredas y cerros
+de OpenStreetMap (0,7 MB en el paquete, ODbL), se unen los nombres escritos en dos o tres renglones
+(«Cerro El / Volador»), se acepta un prefijo genérico opcional («Cerro de Monserrate» / «Monserrate»)
+y, entre homónimos, se prefieren los que tienen cerca otros nombres leídos. Resultado: o01 a 9,5 m,
+o02 a 88 m, o04 de 163 a 61 m; el resto, igual o con cambios de pocos metros.
+
+**Mapas de control (o06–o09):** Cali, Bucaramanga, Barranquilla y Pereira se agregaron *después*
+de afinar con o01 y o02 y se midieron una sola vez: 2 ubicados (Cali a 3,4 m, Bucaramanga a 7,6 m),
+2 abstenciones (solo 3 nombres reconocidos en cada uno) y 0 ubicaciones falsas.
+
+**Circularidad, dicha de frente:** los pantallazos de prueba son teselas de OpenStreetMap y el
+nomenclátor fino sale de los mismos datos, así que cada etiqueta cae justo sobre su punto. En un
+mapa impreso por otra fuente (un plano municipal) los barrios se rotulan donde el
+cartógrafo quiso y el error será mayor. Falta medir con mapas de ciudad que no vengan de OSM.
+
 **Advertencia honesta:** los parámetros de la herramienta se ajustaron mirando este mismo
 conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para afinarla.
 
 ## PP-OCRv5 (motor por defecto)
 
-- Mapas: 27 · ubicados: 25 · abstenciones: 2
-- Ubicados con error mediano ≤ 10 píxeles: 24
-- Error mediano (mediana entre mapas ubicados): 120.7 m
-- Tiempo mediano por mapa: 2.7 s
+- Mapas: 31 · ubicados: 29 · abstenciones: 2
+- Ubicados con error mediano ≤ 10 píxeles: 28
+- Error mediano (mediana entre mapas ubicados): 61.3 m
+- Tiempo mediano por mapa: 2.4 s
 
 | id | tipo | variante | estado | método | puntos | error mediano | error máx. | px | s |
 |---|---|---|---|---|---|---|---|---|---|
@@ -47,14 +64,18 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 | s06 | sintetico | b-plana-9377 | ubicado | cuadricula-plana | 14 | 454.1 m | 1247.3 m | 3.6 | 2.9 |
 | s07 | sintetico | c-utm18n | ubicado | cuadricula-plana | 27 | 157.5 m | 400.5 m | 1.9 | 2.4 |
 | s08 | sintetico | c-utm18n | ubicado | cuadricula-plana | 25 | 218.7 m | 392.6 m | 2.7 | 2.2 |
-| s09 | sintetico | d-sin-cuadricula | ubicado | toponimos | 13 | 15.8 m | 43.1 m | 0.1 | 2.4 |
-| s10 | sintetico | d-sin-cuadricula-pantallazo | ubicado | toponimos | 14 | 6.8 m | 9.7 m | 0.0 | 1.7 |
-| s11 | sintetico | d-sin-cuadricula | ubicado | toponimos | 16 | 293.8 m | 930.8 m | 2.4 | 2.1 |
-| o01 | osm | ciudad | abstencion | — | 0 | — m | — m | — | 0.6 |
-| o02 | osm | ciudad-pantallazo | abstencion | — | 0 | — m | — m | — | 0.4 |
-| o03 | osm | regional | ubicado | toponimos | 43 | 144.0 m | 259.6 m | 0.9 | 1.5 |
-| o04 | osm | regional-pantallazo | ubicado | toponimos | 38 | 180.9 m | 334.5 m | 0.6 | 1.2 |
-| o05 | osm | regional | ubicado | toponimos | 24 | 32.3 m | 51.0 m | 0.4 | 0.8 |
+| s09 | sintetico | d-sin-cuadricula | ubicado | toponimos | 13 | 15.8 m | 43.1 m | 0.1 | 2.7 |
+| s10 | sintetico | d-sin-cuadricula-pantallazo | ubicado | toponimos | 10 | 8.7 m | 13.5 m | 0.0 | 1.7 |
+| s11 | sintetico | d-sin-cuadricula | ubicado | toponimos | 14 | 297.9 m | 978.9 m | 2.4 | 2.1 |
+| o01 | osm | ciudad | ubicado | toponimos | 15 | 9.5 m | 18.8 m | 2.0 | 0.6 |
+| o02 | osm | ciudad-pantallazo | ubicado | toponimos | 5 | 88.3 m | 107.0 m | 9.2 | 0.4 |
+| o03 | osm | regional | ubicado | toponimos | 43 | 147.9 m | 284.9 m | 1.0 | 1.6 |
+| o04 | osm | regional-pantallazo | ubicado | toponimos | 36 | 61.3 m | 122.2 m | 0.2 | 1.2 |
+| o05 | osm | regional | ubicado | toponimos | 23 | 28.1 m | 47.8 m | 0.4 | 0.8 |
+| o06 | osm | ciudad-control | ubicado | toponimos | 30 | 3.4 m | 6.2 m | 0.7 | 1.8 |
+| o07 | osm | ciudad-control | ubicado | toponimos | 7 | 7.6 m | 13.7 m | 0.8 | 0.5 |
+| o08 | osm | ciudad-control | abstencion | — | 0 | — m | — m | — | 0.3 |
+| o09 | osm | ciudad-control | abstencion | — | 0 | — m | — m | — | 0.2 |
 
 ## Motivos de abstención y advertencias
 
@@ -72,13 +93,19 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 - **s09**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
 - **s10**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
 - **s11**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
-- **o01**: Los 4 topónimos que coinciden están amontonados en una parte pequeña de la imagen (54 × 292 px): no alcanzan para ubicar el mapa entero sin arriesgarse.
-- **o02**: Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **o01**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o02**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
 - **o03**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
 - **o04**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
 - **o05**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o06**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o07**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
+- **o08**: Solo 3 textos coinciden con lugares conocidos; se necesitan 4.
+- **o09**: Solo 3 textos coinciden con lugares conocidos; se necesitan 4.
 
 ## Tesseract (comparación)
+
+Medido antes del nomenclátor fino, con los 27 mapas originales.
 
 - Mapas: 27 · ubicados: 13 · abstenciones: 14
 - Ubicados con error mediano ≤ 10 píxeles: 13

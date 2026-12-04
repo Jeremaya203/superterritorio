@@ -18,7 +18,7 @@ superterritorio ubicar oakland-west-1959.jpg
 3. **Ajusta la georreferencia con RANSAC**: cada etiqueta fija una coordenada en un punto de la imagen; las lecturas erradas del OCR quedan fuera y se reportan. Estima el giro del escaneo y deduce el signo de las etiquetas sin letra de hemisferio.
 4. **Verifica antes de afirmar**: al menos tres etiquetas coherentes por eje, valores a intervalos regulares, escalas de los dos ejes que concuerden. Si algo no cuadra, se abstiene.
 5. **Deduce el sistema de coordenadas del texto del mapa** (NAD27, datum de Puerto Rico, MAGNA-SIRGAS, origen nacional CTM12, UTM con zona…). Si el mapa no lo dice y las coordenadas son planas, pide `--crs` en lugar de adivinar.
-6. **Sin cuadrícula, usa topónimos**: cruza los nombres leídos con [GeoNames](https://www.geonames.org/) (CC BY 4.0) y exige al menos cuatro lugares coherentes entre sí.
+6. **Sin cuadrícula, usa topónimos**: cruza los nombres leídos con [GeoNames](https://www.geonames.org/) (CC BY 4.0) y, en Colombia, con 61 681 barrios, veredas y cerros de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL); une los nombres escritos en varios renglones y exige al menos cuatro lugares coherentes entre sí.
 
 ## Qué entrega
 
@@ -72,17 +72,19 @@ En QGIS: *Complementos › Instalar desde ZIP*. El plugin es GPL-2.0-or-later (l
 
 *Hoja Oakland West, 1:24.000 (USGS, 1959, dominio público). Verde: etiquetas del margen usadas; rojo: descartadas. Error medio en los puntos de control: 4 m.*
 
-Medido con 27 mapas cuya georreferencia verdadera se conoce ([detalle](docs/evaluacion.md)):
+Medido con 31 mapas cuya georreferencia verdadera se conoce ([detalle](docs/evaluacion.md)):
 
 | Conjunto | Mapas | Ubicados | Error mediano | Ubicaciones falsas |
 |---|---|---|---|---|
 | Hojas topográficas históricas del USGS (5 de Puerto Rico, con topónimos en español) | 10 | 10 | 3 px · 12 m | 0 |
 | Mapas sintéticos de Colombia (cuadrícula geográfica, CTM12, UTM, solo topónimos, PDF, girados) | 12 | 12 | 3 px | 0 |
-| Pantallazos de OpenStreetMap de Colombia | 5 | 3 | 1 px | 0 |
+| Pantallazos de OpenStreetMap de Colombia | 5 | 5 | 1 px | 0 |
+| Control: mapas de ciudad agregados después de afinar (Cali, Bucaramanga, Barranquilla, Pereira) | 4 | 2 | 0,8 px | 0 |
 
-- Las 2 abstenciones son mapas de ciudad: sus etiquetas son barrios que no están en GeoNames. Abstenerse ahí es lo correcto.
-- Con Tesseract en lugar de PP-OCRv5 se ubican 13 de 27 (2 de 10 hojas USGS). El OCR pequeño hace la diferencia.
-- Por topónimos, el error mediano va de 7 m a 294 m en los sintéticos y de 32 m a 181 m en los pantallazos de OpenStreetMap: un nombre cuyo símbolo no se encuentra se descarta en un ajuste fino en vez de arrastrar la ubicación.
+- Los mapas de ciudad se ubican gracias a los barrios y cerros de OpenStreetMap: Bogotá centro a 9,5 m, Medellín a 88 m. En los de control, Barranquilla y Pereira se abstienen (solo 3 nombres reconocidos); abstenerse ahí es lo correcto.
+- **Ojo con esa cifra:** los pantallazos de prueba y el nomenclátor fino salen de los mismos datos de OSM, así que cada etiqueta cae justo sobre su punto. En un plano municipal hecho por otra fuente el error será mayor; falta medirlo.
+- Con Tesseract en lugar de PP-OCRv5 se ubicaban 13 de 27 (2 de 10 hojas USGS), medido antes del nomenclátor fino. El OCR pequeño hace la diferencia.
+- Por topónimos, el error mediano va de 9 m a 298 m en los sintéticos y de 9 m a 148 m en los pantallazos de OpenStreetMap: un nombre cuyo símbolo no se encuentra se descarta en un ajuste fino en vez de arrastrar la ubicación.
 - Tiempo en CPU de portátil: unos 2 s por mapa de tamaño pantalla y unos 18 s por hoja escaneada de 6000 px.
 - **¿Y con un modelo de visión (VLM)?** Lo medimos: Florence-2, SmolVLM y Qwen3-VL-2B no rescatan mapas y multiplican el tiempo por 10 a 50, así que no se integran ([experimento](docs/experimento-vlm.md)).
 - **Advertencia:** los parámetros se afinaron con este mismo conjunto. Las cifras son optimistas hasta medir con mapas nuevos; si tienes mapas que falla, abre un *issue*.
@@ -127,6 +129,6 @@ QT_QPA_PLATFORM=offscreen python3 qgis_plugin/pruebas/probar_en_qgis.py   # plug
 
 - Código: licencia MIT, © 2026 Fabián Orlando López Cruz. El plugin de QGIS (`qgis_plugin/`) se distribuye bajo GPL-2.0-or-later, como exige el repositorio oficial de QGIS.
 - El nombre y el logo de Provident.ia no están cubiertos por la licencia del código.
-- OCR: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0) vía [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache-2.0). Topónimos: [GeoNames](https://www.geonames.org/) (CC BY 4.0). Sistemas de coordenadas: [PROJ](https://proj.org/) vía pyproj. Interfaz: [Leaflet](https://leafletjs.com/) (BSD-2) y teselas de [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors); fuentes Cormorant Garamond, DM Sans y Courier Prime (SIL OFL 1.1).
+- OCR: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0) vía [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache-2.0). Topónimos: [GeoNames](https://www.geonames.org/) (CC BY 4.0) y [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors, ODbL 1.0; el archivo `nomenclator/CO-osm.tsv.gz` se distribuye bajo ODbL). Sistemas de coordenadas: [PROJ](https://proj.org/) vía pyproj. Interfaz: [Leaflet](https://leafletjs.com/) (BSD-2) y teselas de [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors); fuentes Cormorant Garamond, DM Sans y Courier Prime (SIL OFL 1.1).
 
 Si tu empresa tiene datos o mapas que nadie ha puesto en su lugar, [pide un diagnóstico](https://provident-ia.com).

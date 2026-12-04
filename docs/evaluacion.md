@@ -70,6 +70,15 @@ paralelo), y se usa esa solución solo si baja el residuo al menos un 30 % y un 
 118 m (3,6 px); el resto es el datum: el mapa no lo nombra, la herramienta lo pregunta y con NAD27
 queda en 42 m. Ningún otro mapa cambió, porque en hojas pequeñas la convergencia no se nota.
 
+**Prueba a ciegas del 2026-12-04 (Fusagasugá):** Fabián probó en la app un plano municipal elegido al azar
+(«Áreas de actividad», 2023, 1:20 000), con el mapa principal y dos cartelas
+en la misma hoja. Se abstuvo: el plano nombra el sistema como «MAGNA_Colombia_Origen_Unico»
+(el nombre de ArcGIS para CTM12), que no se reconocía, y direcciones como «Cra 7 Este» se
+tomaban por el origen Este. Corregido (también se reconoce CTM12 por sus parámetros: falso este
+5 000 000 y factor 0,9992): ahora se ubica en EPSG:9377 sin indicar nada, con las etiquetas de
+las cartelas descartadas por no encajar con el mapa principal, y queda a 1,8 m de mediana frente a
+la cuadrícula vectorial del PDF. No entra en la tabla porque el plano se miró para corregir la falla.
+
 **Advertencia honesta:** los parámetros de la herramienta se ajustaron mirando este mismo
 conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para afinarla.
 

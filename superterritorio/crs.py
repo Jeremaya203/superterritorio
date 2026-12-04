@@ -92,7 +92,8 @@ def _zonas_colombia(t: str) -> list[str]:
     for clave in ("bogota", "oeste"):
         if re.search(ventana + rf"\b{clave.upper()}\b", t):
             zonas.append(clave)
-    if re.search(ventana + r"(?<!O)\bESTE\b(?!\s*[=:]?\s*1)", t):  # «Falso Este = 1 000 000» no es una zona
+    # «Falso Este = 1 000 000» no es una zona, y «Cra 7 Este» o «Tv 2 este» son direcciones
+    if re.search(ventana + r"(?<!O)(?<!\d )(?<!\d)\bESTE\b(?!\s*[=:]?\s*1)", t):
         zonas += ["este-central", "este"]  # «origen Este» se usa para las dos: lo deciden los topónimos
     return zonas
 
@@ -126,8 +127,12 @@ def candidatos_planos(textos: list[Texto], pais: str | None) -> tuple[list[str],
 def sistema_plano(textos: list[Texto]) -> tuple[str | None, str]:
     """Devuelve (CRS plano o None, explicación)."""
     t = _normalizar(textos)
-    if re.search(r"ORIGEN (UNICO )?NACIONAL|CTM\s?-?12", t):
+    if re.search(r"ORIGEN[\s_-]+(?:UNICO|NACIONAL)|CTM\s?-?12", t):  # ArcGIS: MAGNA_Colombia_Origen_Unico
         return "EPSG:9377", "el mapa nombra el origen nacional (CTM12)"
+    # o sus parámetros: falso este 5 000 000 y factor de escala 0,9992 son solo del origen nacional
+    if re.search(r"FALSO\W{0,3}ESTE\W{0,5}5[ .,]?000[ .,]?000\b", t) or \
+            (re.search(r"\b0[.,]9992\b", t) and re.search(r"MAGNA|SIRGAS|COLOMBIA", t)):
+        return "EPSG:9377", "el mapa da los parámetros del origen nacional (CTM12: falso este 5 000 000, factor 0,9992)"
     zonas = _zonas_colombia(t)
     if len(zonas) == 1:
         codigo = _codigo_zona(zonas[0], t)

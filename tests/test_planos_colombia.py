@@ -27,6 +27,23 @@ def test_origen_nombrado(texto, esperado):
     assert crs.sistema_plano([_t(texto)])[0] == esperado
 
 
+@pytest.mark.parametrize("textos", [
+    ["Sistema de proyección de coordenadas", "MAGNA_Colombia_Origen_Unico"],
+    ["Proyección: MAGNA-SIRGAS / Origen-Nacional"],
+    ["Falso Este 5000000", "Falso Norte 2000000"],
+    ["Factor de escala 0,9992", "D_MAGNA"],
+])
+def test_origen_nacional_por_nombre_o_parametros(textos):
+    ts = [_t(x, f=100 + 40 * i) for i, x in enumerate(textos)]
+    assert crs.sistema_plano(ts)[0] == "EPSG:9377"
+
+
+def test_direcciones_con_este_no_son_el_origen():
+    """«Cra 7 Este» o «Tv 2 este» cerca de «Proyección Cll 22» son nomenclatura urbana."""
+    ts = [_t("Proyección Cll 22 Cra 7 Este"), _t("Tv 2 este", f=200), _t("MAGNA SIRGAS", f=300)]
+    assert crs.candidatos_planos(ts, None)[0][-1] == "EPSG:9377"  # se prueban todos los orígenes
+
+
 def test_origen_este_es_ambiguo():
     """«Origen de la zona Este» se usa para Este Central y para Este: no se adivina."""
     ts = [_t("ORIGEN DE LA ZONA Este"), _t("DATUM GEODÉSICO MAGNA-SIRGAS", f=200)]

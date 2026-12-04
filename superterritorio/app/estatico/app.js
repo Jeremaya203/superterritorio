@@ -41,6 +41,9 @@
     L.control.zoom({ position: "topright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
     capaBase = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19, crossOrigin: false,
+      // la política de teselas de OSM exige un Referer: solo se envía el origen local
+      // (http://127.0.0.1:puerto/), nunca la ruta; el resto de la app sigue sin Referer
+      referrerPolicy: "strict-origin",
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
     }).addTo(mapa);
     capaBase.on("tileload", () => { teselasOk++; el.sinRed.hidden = true; });

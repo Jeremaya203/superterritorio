@@ -114,7 +114,7 @@ def leer_por_mosaicos(img: np.ndarray, m: Motor, mosaico: int = MOSAICO, solape:
     """Lee la imagen completa por mosaicos solapados y elimina duplicados."""
     alto, ancho = img.shape[:2]
     if max(alto, ancho) <= mosaico:
-        return m.leer(img)
+        return _releer_verticales(img, m.leer(img), m)
     paso = mosaico - solape
     textos: list[Texto] = []
     for y0 in range(0, max(alto - solape, 1), paso):
@@ -123,7 +123,35 @@ def leer_por_mosaicos(img: np.ndarray, m: Motor, mosaico: int = MOSAICO, solape:
             for t in m.leer(parte):
                 caja = tuple((x + x0, y + y0) for x, y in t.caja)
                 textos.append(Texto(t.texto, caja, t.confianza))
-    return _sin_duplicados(textos)
+    return _releer_verticales(img, _sin_duplicados(textos), m)
+
+
+def _releer_verticales(img: np.ndarray, textos: list[Texto], m: Motor) -> list[Texto]:
+    """Las coordenadas de los bordes laterales suelen ir en vertical. El detector encuentra
+    su caja, pero el reconocedor puede girarla al revés («884000» → «00000088»). Cada caja
+    alta con cifras se relee girada en los dos sentidos y se queda la lectura más segura."""
+    from .coordenadas import interpretar  # aquí para no crear un ciclo al importar
+
+    alto, ancho = img.shape[:2]
+    salida = []
+    for t in textos:
+        if not (t.alto > 1.5 * t.ancho and t.alto > 30 and sum(ch.isdigit() for ch in t.texto) >= 3) \
+                or interpretar(t) is not None:  # ya se lee como coordenada (y quizá con su letra N/E)
+            salida.append(t)
+            continue
+        xs = [p[0] for p in t.caja]
+        ys = [p[1] for p in t.caja]
+        marco = int(0.3 * t.ancho) + 2
+        x0, x1 = max(0, int(min(xs)) - marco), min(ancho, int(max(xs)) + marco)
+        y0, y1 = max(0, int(min(ys)) - marco), min(alto, int(max(ys)) + marco)
+        recorte = np.ascontiguousarray(img[y0:y1, x0:x1])
+        mejor = t
+        for k in (1, -1):  # de abajo arriba y de arriba abajo
+            for r in m.leer(np.ascontiguousarray(np.rot90(recorte, k))):
+                if r.confianza > mejor.confianza and sum(ch.isdigit() for ch in r.texto) >= 3:
+                    mejor = Texto(r.texto, t.caja, r.confianza)
+        salida.append(mejor)
+    return salida
 
 
 def _sin_duplicados(textos: list[Texto]) -> list[Texto]:

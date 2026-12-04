@@ -79,7 +79,7 @@ def main() -> int:
             cache.parent.mkdir(exist_ok=True)
             cache.write_bytes(pickle.dumps((textos, t_ocr)))
         pais = it.get("pais") or ("CO" if it.get("tipo") in ("sintetico", "osm") else a.pais)
-        res = ubicar_imagen(img, textos=textos, pais=pais)
+        res = ubicar_imagen(img, textos=textos, pais=pais, dpi=dpi if ruta.suffix.lower() == ".pdf" else None)
         fila = {
             "id": it["id"], "tipo": it["tipo"], "variante": it.get("variante", ""),
             "cuadricula": it.get("tiene_cuadricula"), "estado": res.estado, "metodo": res.metodo,

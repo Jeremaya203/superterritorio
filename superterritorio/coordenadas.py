@@ -93,15 +93,16 @@ def interpretar(t: Texto) -> Etiqueta | None:
         return None
 
     m = _RE_DEC.match(s)
+    # «845.000» o «4.500» sin signo ni letra: es un número con punto de miles, no 845°;
+    # se deja pasar a la lectura de coordenadas planas
+    if m and not (m.group("signo") or _hemisferio(m.group("h0"), m.group("h1"))) \
+            and len(m.group("v").replace(",", ".").split(".")[1]) == 3:
+        m = None
     if m:
         valor = _num(m.group("v"))
         if valor > 180:
             return None
         h = _hemisferio(m.group("h0"), m.group("h1"))
-        decimales = len(m.group("v").replace(",", ".").split(".")[1])
-        # «4.500» es más probable que sea un número plano mal leído que 4,5°
-        if not (m.group("signo") or h) and decimales == 3:
-            return None
         e = _con_hemisferio(t, valor, m.group("signo"), h)
         if e is not None and not (m.group("signo") or h or "°" in s):
             e.fuerte = False

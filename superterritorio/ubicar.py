@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 import time
 
 import numpy as np
@@ -22,6 +23,7 @@ def ubicar_imagen(
     escala: int | None = None,
     datum: str | None = None,
     excluir: list[tuple[str, float, float]] | None = None,
+    dpi: float | None = None,
 ) -> Resultado:
     """Ubica la imagen de un mapa.
 
@@ -29,6 +31,9 @@ def ubicar_imagen(
     (denominador), `datum` (CRS geográfico, p. ej. EPSG:4686) y `excluir`
     (textos que la persona descarta, como (texto, columna, fila)). Lo indicado
     queda anotado en el resultado como indicado por la persona.
+
+    `dpi`: resolución a la que se rasterizó un PDF. Con ella se conoce el tamaño real
+    de cada píxel y la escala impresa sirve para descartar ubicaciones imposibles.
     """
     t0 = time.perf_counter()
     alto, ancho = img.shape[:2]
@@ -54,13 +59,13 @@ def ubicar_imagen(
     # Dos lecturas de dónde está cada etiqueta: el centro del texto, o la marca de
     # la cuadrícula pegada a él. Gana la que deja más etiquetas coherentes y, a
     # igualdad, menor residuo: una marca mal encontrada se delata en los residuos.
-    res = _por_cuadricula(etqs, textos, ancho, alto, crs_forzado, motivos, datum)
+    res = _por_cuadricula(etqs, textos, ancho, alto, crs_forzado, motivos, datum, pais)
     afinadas = [copy.copy(e) for e in etqs]
     marcas.afinar(afinadas, img)
     if any(e.posicion for e in afinadas):
         mot2: list[str] = []
-        res2 = _por_cuadricula(afinadas, textos, ancho, alto, crs_forzado, mot2, datum)
-        if res2 is not None and (res is None or _mejor(res2, res)):
+        res2 = _por_cuadricula(afinadas, textos, ancho, alto, crs_forzado, mot2, datum, pais)
+        if res2 is not None and (res is None or _mejor(res2, res) or _afinado_aceptable(res2, res)):
             res, motivos = res2, mot2
     if res is None and usar_toponimos:
         gt, puntos, mot = toponimos.ubicar(textos, ancho, alto, pais, img=img if img.any() else None)
@@ -68,6 +73,11 @@ def ubicar_imagen(
             usados = [p.residuo for p in puntos if p.usado and p.residuo is not None]
             res = Resultado("ubicado", "toponimos", "EPSG:3857", gt, puntos,
                             float(np.sqrt(np.mean(np.square(usados)))) if usados else None, motivos + mot)
+            res.ancho, res.alto = ancho, alto
+            fuera = _escala_imposible(res, textos, dpi)
+            if fuera:
+                motivos += [fuera]
+                res = None
         else:
             motivos += mot
     if res is None:
@@ -104,6 +114,17 @@ def _preguntas(res: Resultado, pais, datum, crs_forzado, usar_toponimos) -> list
     return q
 
 
+def _afinado_aceptable(afinado: Resultado, crudo: Resultado) -> bool:
+    """Con las marcas de la cuadrícula se prefiere aunque el residuo sea algo mayor: si
+    todas las etiquetas están corridas lo mismo respecto a su marca (texto alineado a un
+    lado), los centros dan un residuo bajísimo y un mapa entero desplazado. Se tolera
+    perder un punto o el 10 %: una marca mal encontrada queda fuera del ajuste."""
+    na = sum(p.usado for p in afinado.puntos)
+    nb = sum(p.usado for p in crudo.puntos)
+    ea, eb = afinado.error_medio_m or 0.0, crudo.error_medio_m or 0.0
+    return afinado.crs == crudo.crs and na >= nb - max(1, 0.1 * nb) and ea <= 2 * eb + 1.0
+
+
 def _mejor(a: Resultado, b: Resultado) -> bool:
     """¿El ajuste a es preferible al b? Más puntos usados; a igualdad, menor residuo."""
     na = sum(p.usado for p in a.puntos)
@@ -114,7 +135,8 @@ def _mejor(a: Resultado, b: Resultado) -> bool:
 
 
 def _por_cuadricula(etqs: list[Etiqueta], textos: list[Texto], ancho: int, alto: int,
-                    crs_forzado: str | None, motivos: list[str], datum: str | None = None) -> Resultado | None:
+                    crs_forzado: str | None, motivos: list[str], datum: str | None = None,
+                    pais: str | None = None) -> Resultado | None:
     geo = coordenadas.expandir_minutos([e for e in etqs if e.clase in ("geografica", "minutos")], ancho, alto)
     planas = [e for e in etqs if e.clase == "plana"]
 
@@ -143,6 +165,8 @@ def _por_cuadricula(etqs: list[Etiqueta], textos: list[Texto], ancho: int, alto:
             ax, ay = r
             crs, explicacion = (crs_forzado, "indicado con --crs") if crs_forzado else crs_mod.sistema_plano(textos)
             if crs is None:
+                crs, explicacion = _elegir_sistema(ax, ay, textos, ancho, alto, pais, explicacion)
+            if crs is None:
                 motivos.append(
                     f"Hay una cuadrícula plana coherente, pero {explicacion}. "
                     "Indica el sistema con --crs (por ejemplo --crs EPSG:9377)."
@@ -151,6 +175,81 @@ def _por_cuadricula(etqs: list[Etiqueta], textos: list[Texto], ancho: int, alto:
             motivos.append(f"Sistema de coordenadas: {crs} ({explicacion}).")
             return _resultado(ax, ay, crs, "cuadricula-plana", motivos)
     return None
+
+
+# El centro de un mapa de Colombia cae aquí (con margen para San Andrés y los límites).
+_CAJA_CO = (-82.5, -4.5, -66.0, 13.8)
+
+
+def _elegir_sistema(ax, ay, textos, ancho, alto, pais, explicacion):
+    """Cuadrícula plana sin sistema nombrado: prueba los posibles y se queda con el que
+    pone los nombres de lugares del mapa donde están escritos. Si ninguno destaca con
+    claridad, no elige: devuelve (None, explicación) y la herramienta pregunta."""
+    candidatos, origen = crs_mod.candidatos_planos(textos, pais)
+    if not candidatos:
+        return None, explicacion
+    from pyproj import Transformer
+
+    gt = (float(ax.p[2]), float(ax.p[0]), float(ax.p[1]), float(ay.p[2]), float(ay.p[0]), float(ay.p[1]))
+    cx, cy = ancho / 2, alto / 2
+    obs = toponimos.observaciones(textos, pais)
+    puntaje = []
+    for c in candidatos:
+        lon, lat = Transformer.from_crs(c, "EPSG:4326", always_xy=True).transform(
+            gt[0] + cx * gt[1] + cy * gt[2], gt[3] + cx * gt[4] + cy * gt[5])
+        if not (_CAJA_CO[0] <= lon <= _CAJA_CO[2] and _CAJA_CO[1] <= lat <= _CAJA_CO[3]):
+            continue
+        puntaje.append((toponimos.acuerdo(obs, gt, c, ancho, alto), c))
+    puntaje.sort(reverse=True)
+    if not puntaje:
+        return None, f"{origen}, pero con ninguno el mapa cae en Colombia"
+    mejor, crs = puntaje[0]
+    segundo = puntaje[1][0] if len(puntaje) > 1 else 0
+    if mejor >= 3 and mejor >= 2 * segundo + 1:
+        return crs, (f"{origen}; con {crs} caen en su sitio {mejor} nombres de lugares del mapa "
+                     f"y con el siguiente, {segundo}")
+    return None, (f"{origen} y los nombres de lugares no deciden entre ellos "
+                  f"({', '.join(f'{c}: {n}' for n, c in puntaje[:3])} coincidencias)")
+
+
+_ESCALA_TXT = re.compile(r"\b1\s?[:;]\s?(\d{1,3}(?:[.\s'’]\d{3})+|\d{3,8})\b")
+
+
+def escalas_mencionadas(textos: list[Texto]) -> list[int]:
+    """Todos los denominadores «1:N» que aparecen en el mapa (de presentación, de trabajo, de la base…)."""
+    out = set()
+    for t in textos:
+        for m in _ESCALA_TXT.finditer(t.texto):
+            n = int(re.sub(r"\D", "", m.group(1)))
+            if 500 <= n <= 50_000_000:
+                out.add(n)
+    return sorted(out)
+
+
+def _escala_imposible(res: Resultado, textos: list[Texto], dpi: float | None) -> str | None:
+    """Una ubicación por topónimos implica un tamaño de píxel en el terreno. Si el mapa
+    imprime su escala, ese tamaño tiene que cuadrar con alguna de las escalas que menciona:
+    en un PDF (dpi conocido) dentro de un factor 1,5; en una imagen, con una resolución de
+    escaneo creíble (50 a 1200 dpi). Si no cuadra, la ubicación es casualidad."""
+    escalas = escalas_mencionadas(textos)
+    px_m = aptitud.tamano_pixel_m(res)
+    if not escalas or not px_m:
+        return None
+    lista = ", ".join(_escala(n) for n in escalas[:4])
+    implicita = px_m / (0.0254 / dpi) if dpi else None
+    if dpi:
+        if any(1 / 1.5 <= implicita / n <= 1.5 for n in escalas):
+            return None
+        return (f"Los nombres de lugares dan una ubicación a escala {_escala(implicita)}, pero el mapa dice {lista}: "
+                "no concuerdan, así que la coincidencia de nombres es casualidad.")
+    if any(50 <= n * 0.0254 / px_m <= 1200 for n in escalas):
+        return None
+    return (f"Los nombres de lugares dan {px_m:.0f} m por píxel, imposible para un mapa a {lista} "
+            "escaneado o exportado a una resolución normal: la coincidencia de nombres es casualidad.")
+
+
+def _escala(n: float) -> str:
+    return "1:" + f"{n:,.0f}".replace(",", " ")
 
 
 def datum_o_forzado(textos, crs_forzado, geografica: bool, datum: str | None = None):
@@ -194,6 +293,10 @@ def _intentar(etqs: list[Etiqueta], ancho: int, alto: int, geografica: bool, mot
     ajuste.completar_giro(ax, ay)
     if geografica:
         ajuste.incorporar_minutos(etqs, ax, ay, ancho, alto)
+    else:
+        nota = ajuste.armonizar_planos(ax, ay, ajuste.TOLERANCIA_RELATIVA * max(ancho, alto))
+        if nota:
+            motivos.append(f"Cuadrícula {nombre}: {nota}")
     cortos = [a.eje for a in (ax, ay) if len(a.usados) < ajuste.MIN_POR_EJE]
     if cortos:
         motivos.append(f"Cuadrícula {nombre}: el eje {' y '.join(cortos)} tiene menos de {ajuste.MIN_POR_EJE} "

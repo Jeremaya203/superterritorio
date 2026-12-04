@@ -90,7 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     with contextlib.redirect_stdout(salida_texto):
         img = imagen.cargar(a.mapa, a.pagina, a.dpi)
         res = ubicar_imagen(img, a.ocr, a.crs, a.pais, not a.sin_toponimos,
-                            escala=a.escala, datum=a.datum, excluir=a.excluir)
+                            escala=a.escala, datum=a.datum, excluir=a.excluir,
+                            dpi=a.dpi if str(a.mapa).lower().endswith(".pdf") else None)
         archivos = salidas.escribir(res, img, a.mapa, a.salida)
         if res.estado == "ubicado":
             print(f"Ubicado por {res.metodo} en {res.crs}; error medio en los puntos de control: {res.error_medio_m:.1f} m.")

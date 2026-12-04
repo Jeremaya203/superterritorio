@@ -157,14 +157,25 @@ def _unir_lineas(textos: list[Texto]) -> list[tuple[Texto, list[Texto]]]:
         caja = ((min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys)))
         return Texto(" ".join(t.texto for t in partes), caja, min(t.confianza for t in partes))
 
+    import bisect
+
+    orden = sorted(textos, key=lambda t: t.centro[1])
+    filas = [t.centro[1] for t in orden]
+
+    def bajo(a: Texto) -> list[Texto]:
+        """Textos cuyo centro está entre 0,4 y 1,8 alturas por debajo de a (candidatos)."""
+        h_max = 1.8 * max(a.alto, 1.0) * 1.67  # la otra caja puede ser algo más alta
+        i = bisect.bisect_right(filas, a.centro[1])
+        j = bisect.bisect_right(filas, a.centro[1] + h_max)
+        return [b for b in orden[i:j] if b is not a and debajo(a, b)]
+
     pilas = []
-    for a in textos:
-        for b in textos:
-            if a is not b and debajo(a, b):
-                pilas.append([a, b])
-                for c in textos:
-                    if c is not a and c is not b and debajo(b, c):
-                        pilas.append([a, b, c])
+    for a in orden:
+        for b in bajo(a):
+            pilas.append([a, b])
+            for c in bajo(b):
+                if c is not a:
+                    pilas.append([a, b, c])
     pilas.sort(key=len, reverse=True)  # primero las de tres renglones
     return [(unir(p), p) for p in pilas]
 
@@ -256,14 +267,8 @@ def _componentes(m: np.ndarray):
         yield np.array(fs), np.array(cs)
 
 
-def ubicar(textos: list[Texto], ancho: int, alto: int, pais: str | None, semilla: int = 0,
-           img: np.ndarray | None = None):
-    """Devuelve (geotransform en EPSG:3857, puntos, motivos) o (None, puntos, motivos)."""
-    try:
-        indice = nomenclator(pais)
-    except OSError as e:
-        return None, [], [f"No se pudo cargar el nomenclátor GeoNames ({e})."]
-
+def _observaciones(textos: list[Texto], indice) -> list[tuple[Texto, list[Lugar]]]:
+    """Textos leídos que coinciden con lugares del nomenclátor (todos sus homónimos)."""
     obs = []  # (texto, [lugares])
     vistos: set[str] = set()
     usados: set[int] = set()  # renglones ya consumidos por un nombre de varias líneas
@@ -284,7 +289,46 @@ def ubicar(textos: list[Texto], ancho: int, alto: int, pais: str | None, semilla
     for t in textos:
         if id(t) not in usados:
             probar(t)
-    obs = _podar(obs)
+    return obs
+
+
+def observaciones(textos: list[Texto], pais: str | None) -> list[tuple[Texto, list[Lugar]]]:
+    try:
+        return _observaciones(textos, nomenclator(pais or "CO"))
+    except OSError:
+        return []
+
+
+def acuerdo(obs: list[tuple[Texto, list[Lugar]]], gt, crs: str, ancho: int, alto: int) -> int:
+    """Cuántos nombres de lugares leídos (`obs`, de `observaciones`) caen cerca de donde
+    están escritos si el mapa tuviera la georreferencia `gt` en `crs`. Sirve para elegir
+    entre sistemas posibles."""
+    if not obs:
+        return 0
+    tr = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+    a, b, c, d = gt[1], gt[2], gt[4], gt[5]
+    det = a * d - b * c
+    tol = max(60.0, 0.03 * math.hypot(ancho, alto))
+    n = 0
+    for t, lugares in obs:
+        x, y = tr.transform(np.array([l.lon for l in lugares]), np.array([l.lat for l in lugares]))
+        dx, dy = np.asarray(x) - gt[0], np.asarray(y) - gt[3]
+        col = (d * dx - b * dy) / det
+        fil = (-c * dx + a * dy) / det
+        if np.min(np.hypot(col - t.centro[0], fil - t.centro[1])) < tol:
+            n += 1
+    return n
+
+
+def ubicar(textos: list[Texto], ancho: int, alto: int, pais: str | None, semilla: int = 0,
+           img: np.ndarray | None = None):
+    """Devuelve (geotransform en EPSG:3857, puntos, motivos) o (None, puntos, motivos)."""
+    try:
+        indice = nomenclator(pais)
+    except OSError as e:
+        return None, [], [f"No se pudo cargar el nomenclátor GeoNames ({e})."]
+
+    obs = _podar(_observaciones(textos, indice))
     if len(obs) < MIN_COINCIDENCIAS:
         return None, [], [f"Solo {len(obs)} textos coinciden con lugares conocidos; se necesitan {MIN_COINCIDENCIAS}."]
 
@@ -309,7 +353,16 @@ def ubicar(textos: list[Texto], ancho: int, alto: int, pais: str | None, semilla
             f"Los {len(idx)} topónimos que coinciden están amontonados en una parte pequeña de la imagen "
             f"({ancho_usado:.0f} × {alto_usado:.0f} px): no alcanzan para ubicar el mapa entero sin arriesgarse."
         ]
-    escala = math.hypot(p[0], p[1])
+    # ¿Más coincidencias de las que daría el azar? Cada homónimo tiene una probabilidad
+    # de caer por casualidad dentro de la tolerancia; con cientos de nombres (veredas que
+    # se repiten en todo el país) unas decenas de coincidencias pueden ser azar.
+    area = math.pi * tol_px ** 2 / (ancho * alto)
+    azar = sum(min(1.0, len(c) * area) for c in cand)
+    if len(idx) < 3 * azar + 3:
+        return None, [], [
+            f"Coinciden {len(idx)} de {len(obs)} nombres de lugares, pero con tantos nombres unas "
+            f"{azar:.0f} coincidencias se esperarían por azar: no es evidencia suficiente."
+        ]
     pred = _aplicar(p, px)
     puntos = []
     for k, (t, ls) in enumerate(obs):

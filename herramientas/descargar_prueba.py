@@ -327,7 +327,7 @@ def guardar_fragmento(nombre: str, items: list[dict]) -> None:
 
 def unir_manifiesto() -> None:
     todos = []
-    for nombre in ("usgs", "sinteticos", "osm"):
+    for nombre in ("usgs", "sinteticos", "osm", "planos"):  # planos: herramientas/verdad_planos.py
         f = FRAG / f"{nombre}.json"
         if f.exists():
             todos.extend(json.loads(f.read_text()))

@@ -158,7 +158,8 @@ def procesar(alm: Almacen, t: Trabajo, entrada: Path, op: dict) -> None:
             t.etapa = "leyendo"
             textos = ocr.leer_por_mosaicos(img, ocr.motor(op["ocr"]))
             t.etapa = "ajustando"
-            res = ubicar_imagen(img, op["ocr"], op["crs"], op["pais"], op["toponimos"], textos=textos)
+            res = ubicar_imagen(img, op["ocr"], op["crs"], op["pais"], op["toponimos"], textos=textos,
+                                dpi=op["dpi"] if entrada.suffix.lower() == ".pdf" else None)
             res.segundos = time.perf_counter() - t0
             t.entrada, t.op, t.textos = entrada, op, textos
             np.save(t.carpeta / "interno" / "imagen.npy", img)
@@ -283,7 +284,8 @@ def reubicar(t: Trabajo, nueva: dict) -> dict:
         op = t.op
         res = ubicar_imagen(img, op["ocr"], ayuda.get("crs") or op["crs"], ayuda.get("pais") or op["pais"],
                             op["toponimos"], textos=t.textos, escala=ayuda.get("escala"),
-                            datum=ayuda.get("datum"), excluir=ayuda.get("excluir") or None)
+                            datum=ayuda.get("datum"), excluir=ayuda.get("excluir") or None,
+                            dpi=op["dpi"] if t.entrada.suffix.lower() == ".pdf" else None)
         res.segundos = time.perf_counter() - t0
         t.ayuda = ayuda
         t.resultado = publicar(t, res, img)

@@ -275,6 +275,59 @@ def completar_giro(ax: AjusteEje, ay: AjusteEje) -> None:
         _reajustar(ax)
 
 
+def armonizar_planos(ax: AjusteEje, ay: AjusteEje, tol_px: float,
+                     max_giro: float = 0.25, max_escala: float = 0.02) -> str | None:
+    """En una cuadrícula plana los dos ejes comparten giro y escala (metros por píxel).
+    Si uno queda torcido respecto al otro (más de `max_giro` grados o `max_escala` de
+    diferencia de escala), es que se coló un grupo de números ajenos que encajan entre
+    sí, como las coordenadas de un mapa de localización. Se rehace un eje con el giro y
+    la escala del otro (se prueban los dos sentidos y gana el que conserva más etiquetas)
+    y se descarta lo que deja de encajar.
+    Devuelve una explicación si cambió algo."""
+    if abs(giro_grados(ax) - giro_grados(ay)) <= max_giro and abs(ax.pendiente / ay.pendiente - 1) <= max_escala:
+        return None
+    # se prueba cada eje como guía; gana la opción que conserva más etiquetas en total
+    opciones = []
+    for guia, otro in ((ax, ay), (ay, ax)):
+        r = _rehacer_con_guia(guia, otro, tol_px)
+        if r is not None:
+            opciones.append((len(guia.usados) + int(r[0].sum()), guia, otro, r))
+    if not opciones:
+        return None
+    _, guia, otro, (dentro, p0, p1, interceptos) = max(opciones, key=lambda o: o[0])
+    if dentro.all():
+        return None
+    fuera = [otro.usados[i] for i in range(len(dentro)) if not dentro[i]]
+    otro.usados = [otro.usados[i] for i in range(len(dentro)) if dentro[i]]
+    otro.descartados += [(e, "no encaja con el giro y la escala del otro eje") for e, _ in fuera]
+    otro.p = np.array([p0, p1, float(np.median(interceptos[dentro]))])
+    otro.completo = False
+    _reajustar(otro)
+    return (f"{len(fuera)} etiquetas del eje {otro.eje} no encajaban con el giro y la escala del eje "
+            f"{guia.eje} (probablemente de otro mapa dentro de la hoja) y se descartaron.")
+
+
+def _rehacer_con_guia(guia: AjusteEje, otro: AjusteEje, tol_px: float):
+    """Gradiente del otro eje impuesto por la guía y qué etiquetas suyas siguen encajando."""
+    s, th = guia.pendiente, math.radians(giro_grados(guia))
+    if otro.eje == "Y":
+        p0, p1 = s * math.sin(th), -s * math.cos(th)
+    else:
+        p0, p1 = s * math.cos(th), s * math.sin(th)
+    cs = np.array([e.punto[0] for e, _ in otro.usados])
+    fs = np.array([e.punto[1] for e, _ in otro.usados])
+    vs = np.array([v for _, v in otro.usados])
+    if not len(vs):
+        return None
+    interceptos = vs - p0 * cs - p1 * fs
+    tol = tol_px * s
+    mejor = max(range(len(vs)), key=lambda i: int((np.abs(interceptos - interceptos[i]) < tol).sum()))
+    dentro = np.abs(interceptos - interceptos[mejor]) < tol
+    if dentro.sum() < MIN_POR_EJE:
+        return None
+    return dentro, p0, p1, interceptos
+
+
 def incorporar_minutos(etqs: list[Etiqueta], ax: AjusteEje, ay: AjusteEje, ancho: int, alto: int) -> None:
     """Usa las marcas intermedias que solo dicen minutos (52'30") tomando los
     grados del ajuste inicial, y reajusta. Cada marca va al eje donde encaja mejor."""

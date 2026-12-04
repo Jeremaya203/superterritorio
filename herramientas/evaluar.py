@@ -87,7 +87,17 @@ def main() -> int:
             "textos": len(textos), "seg_ocr": round(t_ocr, 1), "seg_total": round(t_ocr + res.segundos, 1),
             "motivos": res.motivos, "ancho": ancho, "alto": alto,
         }
-        if res.estado == "ubicado":
+        if "verdad" not in it:
+            # sin verdad exacta (origen local que no se puede reconstruir, o plano sin
+            # cuadrícula vectorial): se mide solo a qué distancia de la cabecera municipal
+            # queda el centro; la revisión es a ojo
+            fila["esperado"] = "sin verdad"
+            if res.estado == "ubicado":
+                lon, lat = _a_wgs84(res.crs, [res.geotransform[0] + res.geotransform[1] * ancho / 2],
+                                    [res.geotransform[3] + res.geotransform[5] * alto / 2])
+                _, _, d = GEOD.inv(lon[0], lat[0], it["cabecera"][0], it["cabecera"][1])
+                fila["distancia_cabecera_km"] = round(d / 1000, 1)
+        elif res.estado == "ubicado":
             v = it["verdad"]
             med, peor = error_m(res.geotransform, res.crs, v["geotransform"], v["crs"], ancho, alto)
             px_m = abs(v["geotransform"][1]) * (111_320 if CRS.from_user_input(v["crs"]).is_geographic else 1)
@@ -95,7 +105,9 @@ def main() -> int:
                         error_mediano_px=round(med / px_m, 1) if px_m else None)
         filas.append(fila)
         print(f"{it['id']:<28} {res.estado:<10} {res.metodo or '':<22} "
-              f"{fila.get('error_mediano_m', '—')!s:>10} m  {fila['seg_total']:>6} s", flush=True)
+              f"{fila.get('error_mediano_m', '—')!s:>10} m  {fila['seg_total']:>6} s"
+              + (f"  ({fila['esperado']}; centro a {fila.get('distancia_cabecera_km', '—')} km de la cabecera)"
+                 if fila.get("esperado") else ""), flush=True)
 
     sufijo = a.ocr
     (raiz / f"resultados-{sufijo}.json").write_text(json.dumps(filas, ensure_ascii=False, indent=2))
@@ -105,14 +117,19 @@ def main() -> int:
 
 
 def tabla(filas, motor) -> str:
-    ubicados = [f for f in filas if f["estado"] == "ubicado"]
+    ubicados = [f for f in filas if f["estado"] == "ubicado" and not f.get("esperado")]
     buenos = [f for f in ubicados if f["error_mediano_px"] is not None and f["error_mediano_px"] <= 10]
     lineas = [
         f"# Resultados con {motor}",
         "",
-        f"- Mapas: {len(filas)} · ubicados: {len(ubicados)} · abstenciones: {len(filas) - len(ubicados)}",
+        f"- Mapas con verdad: {len(filas) - sum(1 for f in filas if f.get('esperado'))} · ubicados: {len(ubicados)} · "
+        f"abstenciones: {sum(1 for f in filas if f['estado'] != 'ubicado' and not f.get('esperado'))}",
         f"- Ubicados con error mediano ≤ 10 píxeles: {len(buenos)}",
     ]
+    sin_verdad = [f for f in filas if f.get("esperado")]
+    if sin_verdad:
+        lineas.append(f"- Sin verdad exacta (se revisan a ojo): {len(sin_verdad)}, ubicados: "
+                      f"{sum(1 for f in sin_verdad if f['estado'] == 'ubicado')}")
     if ubicados:
         lineas.append(f"- Error mediano (mediana entre mapas ubicados): "
                       f"{statistics.median(f['error_mediano_m'] for f in ubicados):,.1f} m")
@@ -120,9 +137,13 @@ def tabla(filas, motor) -> str:
     lineas += ["", "| id | tipo | variante | estado | método | puntos | error mediano | error máx. | px | s |",
                "|---|---|---|---|---|---|---|---|---|---|"]
     for f in filas:
+        if f.get("esperado") and f["estado"] == "ubicado":
+            med = f"sin verdad exacta (centro a {f.get('distancia_cabecera_km', '—')} km de la cabecera)"
+        else:
+            med = f"{f.get('error_mediano_m', '—')} m"
         lineas.append(
             f"| {f['id']} | {f['tipo']} | {f['variante']} | {f['estado']} | {f['metodo'] or '—'} | "
-            f"{f['puntos_usados']} | {f.get('error_mediano_m', '—')} m | {f.get('error_max_m', '—')} m | "
+            f"{f['puntos_usados']} | {med} | {f.get('error_max_m', '—')} m | "
             f"{f.get('error_mediano_px', '—')} | {f['seg_total']} |"
         )
     lineas += ["", "## Motivos de abstención y advertencias", ""]

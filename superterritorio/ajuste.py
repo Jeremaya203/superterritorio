@@ -275,52 +275,71 @@ def completar_giro(ax: AjusteEje, ay: AjusteEje) -> None:
         _reajustar(ax)
 
 
-def armonizar_planos(ax: AjusteEje, ay: AjusteEje, tol_px: float,
+def armonizar_planos(ax: AjusteEje, ay: AjusteEje, tol_px: float, etqs: list[Etiqueta] | None = None,
                      max_giro: float = 0.25, max_escala: float = 0.02) -> str | None:
     """En una cuadrícula plana los dos ejes comparten giro y escala (metros por píxel).
     Si uno queda torcido respecto al otro (más de `max_giro` grados o `max_escala` de
     diferencia de escala), es que se coló un grupo de números ajenos que encajan entre
-    sí, como las coordenadas de un mapa de localización. Se rehace un eje con el giro y
-    la escala del otro (se prueban los dos sentidos y gana el que conserva más etiquetas)
-    y se descarta lo que deja de encajar.
-    Devuelve una explicación si cambió algo."""
+    sí, como las coordenadas de un mapa de localización o la columna de una tabla de
+    áreas. Se rehace un eje con el giro y la escala del otro, buscando entre todas las
+    etiquetas planas (`etqs`) y no solo entre las que había tomado; se prueban los dos
+    sentidos y gana el que conserva más etiquetas. Devuelve una explicación si cambió algo."""
     if abs(giro_grados(ax) - giro_grados(ay)) <= max_giro and abs(ax.pendiente / ay.pendiente - 1) <= max_escala:
         return None
-    # se prueba cada eje como guía; gana la opción que conserva más etiquetas en total
     opciones = []
     for guia, otro in ((ax, ay), (ay, ax)):
-        r = _rehacer_con_guia(guia, otro, tol_px)
+        candidatas = _candidatas_otro_eje(guia, otro, etqs or [])
+        r = _rehacer_con_guia(guia, otro.eje, candidatas, tol_px, otro.pendiente)
         if r is not None:
-            opciones.append((len(guia.usados) + int(r[0].sum()), guia, otro, r))
+            opciones.append((len(guia.usados) + int(r[0].sum()), guia, otro, candidatas, r))
     if not opciones:
         return None
-    _, guia, otro, (dentro, p0, p1, interceptos) = max(opciones, key=lambda o: o[0])
-    if dentro.all():
+    _, guia, otro, candidatas, (dentro, p0, p1, interceptos) = max(opciones, key=lambda o: o[0])
+    nuevas = [candidatas[i] for i in range(len(candidatas)) if dentro[i]]
+    ids_nuevas = {id(e.texto) for e, _ in nuevas}
+    fuera = [(e, v) for e, v in otro.usados if id(e.texto) not in ids_nuevas]
+    if not fuera and len(nuevas) == len(otro.usados):
         return None
-    fuera = [otro.usados[i] for i in range(len(dentro)) if not dentro[i]]
-    otro.usados = [otro.usados[i] for i in range(len(dentro)) if dentro[i]]
+    otro.usados = nuevas
     otro.descartados += [(e, "no encaja con el giro y la escala del otro eje") for e, _ in fuera]
     otro.p = np.array([p0, p1, float(np.median(interceptos[dentro]))])
     otro.completo = False
     _reajustar(otro)
-    return (f"{len(fuera)} etiquetas del eje {otro.eje} no encajaban con el giro y la escala del eje "
-            f"{guia.eje} (probablemente de otro mapa dentro de la hoja) y se descartaron.")
+    return (f"el eje {otro.eje} se rehízo con el giro y la escala del eje {guia.eje}: "
+            f"{len(fuera)} etiquetas que no encajaban (probablemente de otro mapa dentro de la hoja o de una "
+            f"tabla) se descartaron y quedaron {len(nuevas)}.")
 
 
-def _rehacer_con_guia(guia: AjusteEje, otro: AjusteEje, tol_px: float):
-    """Gradiente del otro eje impuesto por la guía y qué etiquetas suyas siguen encajando."""
+def _candidatas_otro_eje(guia: AjusteEje, otro: AjusteEje, etqs: list[Etiqueta]) -> list[tuple[Etiqueta, float]]:
+    """Etiquetas que pueden ir en el otro eje: las que ya tenía y las planas sin eje (o de ese
+    eje) que no use la guía."""
+    de_guia = {id(e.texto) for e, _ in guia.usados}
+    vistas = {id(e.texto) for e, _ in otro.usados}
+    out = list(otro.usados)
+    for e in etqs:
+        if e.clase == "plana" and e.eje in (None, otro.eje) and id(e.texto) not in de_guia | vistas:
+            vistas.add(id(e.texto))
+            out.append((e, e.valor))
+    return out
+
+
+def _rehacer_con_guia(guia: AjusteEje, eje: str, candidatas: list[tuple[Etiqueta, float]], tol_px: float,
+                      escala_otro: float):
+    """Gradiente del otro eje impuesto por la guía y qué candidatas encajan con él."""
     s, th = guia.pendiente, math.radians(giro_grados(guia))
-    if otro.eje == "Y":
+    if eje == "Y":
         p0, p1 = s * math.sin(th), -s * math.cos(th)
     else:
         p0, p1 = s * math.cos(th), s * math.sin(th)
-    cs = np.array([e.punto[0] for e, _ in otro.usados])
-    fs = np.array([e.punto[1] for e, _ in otro.usados])
-    vs = np.array([v for _, v in otro.usados])
-    if not len(vs):
+    if not candidatas:
         return None
+    cs = np.array([e.punto[0] for e, _ in candidatas])
+    fs = np.array([e.punto[1] for e, _ in candidatas])
+    vs = np.array([v for _, v in candidatas])
     interceptos = vs - p0 * cs - p1 * fs
-    tol = tol_px * s
+    # la tolerancia en metros sale de la escala menor de los dos ejes: con la de un eje
+    # absurdo (la columna de una tabla da cientos de metros por píxel) todo encajaría
+    tol = tol_px * min(s, escala_otro)
     mejor = max(range(len(vs)), key=lambda i: int((np.abs(interceptos - interceptos[i]) < tol).sum()))
     dentro = np.abs(interceptos - interceptos[mejor]) < tol
     if dentro.sum() < MIN_POR_EJE:

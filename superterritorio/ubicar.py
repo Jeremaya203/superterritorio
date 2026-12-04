@@ -294,7 +294,7 @@ def _intentar(etqs: list[Etiqueta], ancho: int, alto: int, geografica: bool, mot
     if geografica:
         ajuste.incorporar_minutos(etqs, ax, ay, ancho, alto)
     else:
-        nota = ajuste.armonizar_planos(ax, ay, ajuste.TOLERANCIA_RELATIVA * max(ancho, alto))
+        nota = ajuste.armonizar_planos(ax, ay, ajuste.TOLERANCIA_RELATIVA * max(ancho, alto), etqs)
         if nota:
             motivos.append(f"Cuadrícula {nombre}: {nota}")
     cortos = [a.eje for a in (ax, ay) if len(a.usados) < ajuste.MIN_POR_EJE]

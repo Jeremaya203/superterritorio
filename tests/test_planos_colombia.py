@@ -93,6 +93,22 @@ def test_armonizar_descarta_un_mapa_de_localizacion():
     assert abs(ay.p[1] + s) < 0.01 and abs(ay.p[2] - 960_000) < 1
 
 
+def test_armonizar_recupera_el_eje_tapado_por_una_tabla():
+    """Una columna de tabla de áreas tiene más números que el borde: el eje Y la toma. Con
+    la escala del eje X se recuperan las etiquetas verdaderas del borde."""
+    s = 1.27
+    ax = ajuste.AjusteEje("X", np.array([s, 0.0, 1_032_000.0]),
+                          [(_etiqueta_plana(1_033_000 + k * 1000, (1000 + k * 1000) / s, 200), 1_033_000 + k * 1000)
+                           for k in range(8)], [], True)
+    bordes = [_etiqueta_plana(1_276_000 - k * 1000, 118, 870 + k * 1000 / s) for k in range(5)]
+    tabla = [_etiqueta_plana(10_000 + k * 3_217, 2320, 4050 + k * 30) for k in range(12)]
+    ay = ajuste.AjusteEje("Y", np.array([1.9, -362.0, 1_579_000.0]), [(e, e.valor) for e in tabla], [], True)
+    nota = ajuste.armonizar_planos(ax, ay, tol_px=60, etqs=bordes + tabla)
+    assert nota
+    assert sorted(v for _, v in ay.usados) == sorted(e.valor for e in bordes)
+    assert abs(ay.p[1] + s) < 0.01
+
+
 def test_eje_probable_por_filas_y_columnas():
     """Una fila de etiquetas sobre una leyenda (lejos del borde inferior) sigue siendo X."""
     fila = [_etiqueta_plana(1_082_000 + k * 1000, 700 + k * 630, 4787) for k in range(6)]

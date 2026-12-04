@@ -17,7 +17,7 @@ superterritorio ubicar oakland-west-1959.jpg
 2. **Interpreta las etiquetas de coordenadas**: `4°35'N`, `74°05'W`, `74°05'O`, `-74.05`, minutos sueltos de las marcas intermedias (`52'30"`), coordenadas planas (`1.005.000 E`, `500000mE`, `4 15 000m E`).
 3. **Ajusta la georreferencia con RANSAC**: cada etiqueta fija una coordenada en un punto de la imagen; las lecturas erradas del OCR quedan fuera y se reportan. Estima el giro del escaneo y deduce el signo de las etiquetas sin letra de hemisferio.
 4. **Verifica antes de afirmar**: al menos tres etiquetas coherentes por eje, valores a intervalos regulares, escalas de los dos ejes que concuerden. Si algo no cuadra, se abstiene.
-5. **Deduce el sistema de coordenadas del texto del mapa** (NAD27, datum de Puerto Rico, MAGNA-SIRGAS, origen nacional CTM12, UTM con zona…). Si el mapa no lo dice y las coordenadas son planas, pide `--crs` en lugar de adivinar.
+5. **Deduce el sistema de coordenadas del texto del mapa** (NAD27, datum de Puerto Rico, MAGNA-SIRGAS con su origen —Bogotá, Oeste, Este Central…—, origen nacional CTM12, UTM con zona…). Si un plano colombiano no nombra su origen, prueba los de Colombia y se queda con el que pone los nombres de lugares del mapa en su sitio; si ninguno se distingue, pide `--crs` en lugar de adivinar.
 6. **Sin cuadrícula, usa topónimos**: cruza los nombres leídos con [GeoNames](https://www.geonames.org/) (CC BY 4.0) y, en Colombia, con 61 681 barrios, veredas y cerros de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL); une los nombres escritos en varios renglones y exige al menos cuatro lugares coherentes entre sí.
 
 ## Qué entrega
@@ -72,17 +72,21 @@ En QGIS: *Complementos › Instalar desde ZIP*. El plugin es GPL-2.0-or-later (l
 
 *Hoja Oakland West, 1:24.000 (USGS, 1959, dominio público). Verde: etiquetas del margen usadas; rojo: descartadas. Error medio en los puntos de control: 4 m.*
 
-Medido con 31 mapas cuya georreferencia verdadera se conoce ([detalle](docs/evaluacion.md)):
+Medido con 44 mapas cuya georreferencia verdadera se conoce ([detalle](docs/evaluacion.md)):
 
 | Conjunto | Mapas | Ubicados | Error mediano | Ubicaciones falsas |
 |---|---|---|---|---|
-| Hojas topográficas históricas del USGS (5 de Puerto Rico, con topónimos en español) | 10 | 10 | 3 px · 12 m | 0 |
-| Mapas sintéticos de Colombia (cuadrícula geográfica, CTM12, UTM, solo topónimos, PDF, girados) | 12 | 12 | 3 px | 0 |
+| Hojas topográficas históricas del USGS (5 de Puerto Rico, con topónimos en español) | 10 | 10 | 3 px · 10 m | 0 |
+| Mapas sintéticos de Colombia (cuadrícula geográfica, CTM12, UTM, solo topónimos, PDF, girados) | 12 | 12 | 2 px | 0 |
 | Pantallazos de OpenStreetMap de Colombia | 5 | 5 | 1 px | 0 |
 | Control: mapas de ciudad agregados después de afinar (Cali, Bucaramanga, Barranquilla, Pereira) | 4 | 2 | 0,8 px | 0 |
+| Planos en PDF de 8 municipios de Colombia | 8 | 8 | 0,3 px · 0,9 m | 0 |
+| Control: planos de otros 5 municipios, medidos una sola vez | 5 | 4 (5 tras corregir la falla que mostró Arauca) | 0,7 px · 4,4 m | 0 |
 
 - Los mapas de ciudad se ubican gracias a los barrios y cerros de OpenStreetMap: Bogotá centro a 9,5 m, Medellín a 88 m. En los de control, Barranquilla y Pereira se abstienen (solo 3 nombres reconocidos); abstenerse ahí es lo correcto.
-- **Ojo con esa cifra:** los pantallazos de prueba y el nomenclátor fino salen de los mismos datos de OSM, así que cada etiqueta cae justo sobre su punto. En un plano municipal hecho por otra fuente el error será mayor; falta medirlo.
+- **Ojo con esa cifra:** los pantallazos de prueba y el nomenclátor fino salen de los mismos datos de OSM, así que cada etiqueta cae justo sobre su punto. En un plano municipal hecho por otra fuente el error será mayor.
+- **Planos municipales:** se probó con planos de los planes municipales públicos (Tunja, Manizales, Montería, Zipaquirá, Neiva, Villavicencio, Cúcuta y Palmira; de control, Sogamoso, Riohacha, Pereira, Yopal y Arauca). Esos planos **no se distribuyen** con el proyecto: el repositorio guarda solo el script que calcula su georreferencia verdadera desde la cuadrícula vectorial del PDF ([`herramientas/verdad_planos.py`](herramientas/verdad_planos.py)) y las cifras. Otros 12 planos de control sin cuadrícula vectorial o con origen cartesiano local se revisaron a ojo: 4 ubicados en su sitio, 8 abstenciones, ninguno fuera de lugar.
+- Antes de estos cambios, 3 de los 8 planos municipales quedaban **ubicados en otro sitio** (a 580–970 km) por topónimos. Ahora la herramienta lee el origen MAGNA que nombra el plano, descarta los números de mapas de localización y tablas, y se abstiene por topónimos cuando las coincidencias no superan las esperables por azar o cuando la escala que implican no cuadra con la impresa.
 - Con Tesseract en lugar de PP-OCRv5 se ubicaban 13 de 27 (2 de 10 hojas USGS), medido antes del nomenclátor fino. El OCR pequeño hace la diferencia.
 - Por topónimos, el error mediano va de 9 m a 298 m en los sintéticos y de 9 m a 148 m en los pantallazos de OpenStreetMap: un nombre cuyo símbolo no se encuentra se descarta en un ajuste fino en vez de arrastrar la ubicación.
 - Tiempo en CPU de portátil: unos 2 s por mapa de tamaño pantalla y unos 18 s por hoja escaneada de 6000 px.
@@ -107,7 +111,7 @@ La herramienta solo conoce el error de sus propios puntos de control, y ese erro
 
 - **Solo transformaciones afines.** Un mapa muy deformado (papel arrugado, fotocopia torcida) necesita más puntos y una transformación polinómica; los residuos del reporte lo delatan.
 - **Supone el norte aproximadamente arriba** (giro menor de 8°).
-- **Las etiquetas se toman en su centro**, no en la marca exacta: el error típico es de algunos píxeles.
+- **Cada etiqueta se lleva a su marca en el margen** cuando la encuentra nítida; si no, se toma su centro y el error típico es de algunos píxeles.
 - **Los topónimos dan una ubicación aproximada**: la etiqueta de una ciudad va al lado del punto, no encima.
 - **Datum**: si el mapa no lo nombra, las coordenadas geográficas se asumen en WGS 84 y se advierte; entre datums puede haber decenas o cientos de metros.
 - **No es el primero**: hay servicios comerciales (Mapdex, Bunting Labs, Monarcha) y trabajos académicos (DIGMAPPER, del USGS) que hacen georreferenciación automática. `superterritorio` apuesta por ser abierto, local, verificable punto por punto y honesto cuando no sabe.

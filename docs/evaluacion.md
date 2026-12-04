@@ -1,9 +1,12 @@
 # Evaluación (2026-12-04)
 
-31 mapas con georreferencia verdadera conocida: 10 hojas topográficas históricas del USGS
-(dominio público; 5 de Puerto Rico, con topónimos en español), 12 mapas sintéticos de Colombia
-y 9 pantallazos de OpenStreetMap (4 de ellos, o06–o09, de control: ver abajo). El conjunto se regenera con `herramientas/descargar_prueba.py`
-y `herramientas/generar_sinteticos.py`; las imágenes no van en el repositorio.
+44 mapas con georreferencia verdadera conocida: 10 hojas topográficas históricas del USGS
+(dominio público; 5 de Puerto Rico, con topónimos en español), 12 mapas sintéticos de Colombia,
+9 pantallazos de OpenStreetMap (4 de ellos, o06–o09, de control) y 13 planos municipales de Colombia
+(5 de ellos, c01–c05, de control). Además, 12 planos municipales de control sin verdad exacta
+(c06–c17) que se revisan a ojo. El conjunto se regenera con `herramientas/descargar_prueba.py`,
+`herramientas/generar_sinteticos.py` y `herramientas/verdad_planos.py`; las imágenes y los planos
+no van en el repositorio.
 
 El error se mide así: se transforma una malla de 5 × 5 píxeles con la georreferencia estimada y
 con la verdadera, y se toma la mediana de las distancias geodésicas. Una abstención no cuenta
@@ -33,49 +36,100 @@ nomenclátor fino sale de los mismos datos, así que cada etiqueta cae justo sob
 mapa impreso por otra fuente (un plano municipal) los barrios se rotulan donde el
 cartógrafo quiso y el error será mayor. Falta medir con mapas de ciudad que no vengan de OSM.
 
+**Planos municipales (p01–p08, c01–c17):** planos en PDF de los planes municipales que
+son públicos. Se usan solo para medir y **no se
+distribuyen**. La verdad no sale de superterritorio: los PDF exportados de ArcMap traen las
+coordenadas del margen como texto vectorial; cada una se ajusta a su línea de cuadrícula, el sistema
+de coordenadas es el que nombra el plano (o el .prj del SHP/GDB que publica el municipio), y cada
+verdad se revisó con una superposición de lugares de GeoNames. Ojo: ArcGIS llama
+«MAGNA_Colombia_Este» a un sistema con meridiano -71,0775, que es Este Central (EPSG:3117).
+
+- Antes: p01 Tunja a 729 km, p06 Villavicencio a 580 km y p08 Palmira a 972 km, los tres
+  *ubicados* por topónimos en otro sitio; p02, p03, p05 y p07 por topónimos a 0,1–1 km; p04 se abstenía.
+- Cambios: leer el origen MAGNA como lo escriben los planos municipales («MAGNA Colombia Bogotá», «longitud de
+  origen 77°04'39"»…); si no lo nombran, probar los orígenes de Colombia y elegir el que pone los
+  topónimos del mapa en su sitio (y preguntar si ninguno se distingue); leer «845.000» como
+  coordenada plana; releer girados los números verticales; rehacer un eje con el giro y la escala
+  del otro para descartar números de un mapa de localización o de una tabla; buscar la marca de
+  cada etiqueta en el margen; y, por topónimos, abstenerse si las coincidencias no superan las
+  esperables por azar o si la escala que implican no cuadra con la impresa.
+- Después: los 8 por cuadrícula, de 0,3 a 3,3 m.
+- **Control (c01–c17), medido una sola vez tras afinar:** Sogamoso 4,9 m, Riohacha 0,9 m, Pereira
+  4,4 m y Yopal 6,0 m; Arauca se abstuvo porque la columna de una tabla de áreas tapó el eje norte.
+  Se corrigió (el eje se rehace buscando entre todas las etiquetas planas) y quedó a 0,1 m, sin
+  cambiar los demás. De los 12 sin verdad exacta, 4 se ubicaron (Barranquilla por su cuadrícula
+  geográfica; Bucaramanga, Rionegro y Mocoa) y, revisados a ojo con lugares de GeoNames, quedaron
+  en su sitio; 8 se abstuvieron. Ninguna ubicación falsa.
+
 **Advertencia honesta:** los parámetros de la herramienta se ajustaron mirando este mismo
 conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para afinarla.
 
 ## PP-OCRv5 (motor por defecto)
 
-- Mapas: 31 · ubicados: 29 · abstenciones: 2
-- Ubicados con error mediano ≤ 10 píxeles: 28
-- Error mediano (mediana entre mapas ubicados): 61.3 m
-- Tiempo mediano por mapa: 2.4 s
+- Mapas con verdad: 44 · ubicados: 42 · abstenciones: 2
+- Ubicados con error mediano ≤ 10 píxeles: 41
+- Sin verdad exacta (se revisan a ojo): 12, ubicados: 4
+- Error mediano (mediana entre mapas ubicados): 9.4 m
+- Tiempo mediano por mapa: 9.8 s
 
 | id | tipo | variante | estado | método | puntos | error mediano | error máx. | px | s |
 |---|---|---|---|---|---|---|---|---|---|
-| u01 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 12 | 4.6 m | 9.8 m | 1.7 | 16.2 |
-| u02 | usgs | topo-historico-1:30000 | ubicado | cuadricula-geografica | 14 | 25.2 m | 28.2 m | 9.1 | 12.2 |
-| u03 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 15 | 6.4 m | 14.8 m | 2.3 | 17.4 |
-| u04 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 15 | 6.8 m | 9.9 m | 2.5 | 17.9 |
-| u05 | usgs | topo-historico-1:25000 | ubicado | cuadricula-geografica | 12 | 20.6 m | 33.6 m | 7.3 | 12.3 |
-| u06 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 13 | 9.3 m | 16.4 m | 3.4 | 27.3 |
-| u07 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 15 | 3.4 m | 10.5 m | 1.2 | 27.1 |
-| u08 | usgs | topo-historico-1:62500 | ubicado | cuadricula-geografica | 12 | 15.0 m | 38.8 m | 2.7 | 21.3 |
-| u09 | usgs | topo-historico-1:125000 | ubicado | cuadricula-geografica | 9 | 79.9 m | 213.2 m | 7.4 | 15.4 |
-| u10 | usgs | topo-historico-1:250000 | ubicado | cuadricula-geografica | 19 | 400.0 m | 1189.4 m | 12.2 | 22.9 |
-| s01 | sintetico | a-geografica-dms | ubicado | cuadricula-geografica | 20 | 318.5 m | 381.5 m | 3.9 | 2.2 |
-| s02 | sintetico | a-geografica-dms-espaciada | ubicado | cuadricula-geografica | 21 | 395.3 m | 435.8 m | 4.5 | 2.7 |
-| s03 | sintetico | a-geografica-decimal | ubicado | cuadricula-geografica | 20 | 355.6 m | 397.9 m | 3.7 | 2.3 |
-| s04 | sintetico | a-geografica-dms-oeste | ubicado | cuadricula-geografica | 19 | 471.5 m | 510.5 m | 4.2 | 2.3 |
-| s05 | sintetico | b-plana-9377 | ubicado | cuadricula-plana | 25 | 148.5 m | 407.6 m | 1.3 | 3.2 |
-| s12 | sintetico | b-plana-9377-pdf | ubicado | cuadricula-plana | 28 | 120.7 m | 165.9 m | 1.1 | 2.9 |
-| s06 | sintetico | b-plana-9377 | ubicado | cuadricula-plana | 14 | 454.1 m | 1247.3 m | 3.6 | 2.9 |
-| s07 | sintetico | c-utm18n | ubicado | cuadricula-plana | 27 | 157.5 m | 400.5 m | 1.9 | 2.4 |
-| s08 | sintetico | c-utm18n | ubicado | cuadricula-plana | 25 | 218.7 m | 392.6 m | 2.7 | 2.2 |
-| s09 | sintetico | d-sin-cuadricula | ubicado | toponimos | 13 | 15.8 m | 43.1 m | 0.1 | 2.7 |
-| s10 | sintetico | d-sin-cuadricula-pantallazo | ubicado | toponimos | 10 | 8.7 m | 13.5 m | 0.0 | 1.7 |
-| s11 | sintetico | d-sin-cuadricula | ubicado | toponimos | 14 | 297.9 m | 978.9 m | 2.4 | 2.1 |
+| u01 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 12 | 3.1 m | 5.0 m | 1.1 | 17.1 |
+| u02 | usgs | topo-historico-1:30000 | ubicado | cuadricula-geografica | 14 | 17.0 m | 28.4 m | 6.2 | 13.2 |
+| u03 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 15 | 4.6 m | 8.7 m | 1.7 | 17.6 |
+| u04 | usgs | topo-historico-1:20000 | ubicado | cuadricula-geografica | 15 | 6.8 m | 9.9 m | 2.5 | 14.4 |
+| u05 | usgs | topo-historico-1:25000 | ubicado | cuadricula-geografica | 12 | 10.5 m | 29.8 m | 3.7 | 10.4 |
+| u06 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 13 | 9.3 m | 16.4 m | 3.4 | 20.6 |
+| u07 | usgs | topo-historico-1:24000 | ubicado | cuadricula-geografica | 15 | 3.4 m | 10.5 m | 1.2 | 20.4 |
+| u08 | usgs | topo-historico-1:62500 | ubicado | cuadricula-geografica | 12 | 15.0 m | 38.8 m | 2.7 | 17.1 |
+| u09 | usgs | topo-historico-1:125000 | ubicado | cuadricula-geografica | 9 | 74.4 m | 209.7 m | 6.9 | 12.6 |
+| u10 | usgs | topo-historico-1:250000 | ubicado | cuadricula-geografica | 19 | 400.0 m | 1189.4 m | 12.2 | 18.6 |
+| s01 | sintetico | a-geografica-dms | ubicado | cuadricula-geografica | 18 | 79.1 m | 192.0 m | 1.0 | 1.7 |
+| s02 | sintetico | a-geografica-dms-espaciada | ubicado | cuadricula-geografica | 21 | 395.3 m | 435.8 m | 4.5 | 2.1 |
+| s03 | sintetico | a-geografica-decimal | ubicado | cuadricula-geografica | 20 | 355.6 m | 397.9 m | 3.7 | 2.0 |
+| s04 | sintetico | a-geografica-dms-oeste | ubicado | cuadricula-geografica | 19 | 471.5 m | 510.5 m | 4.2 | 2.0 |
+| s05 | sintetico | b-plana-9377 | ubicado | cuadricula-plana | 25 | 148.5 m | 407.6 m | 1.3 | 2.7 |
+| s12 | sintetico | b-plana-9377-pdf | ubicado | cuadricula-plana | 28 | 120.7 m | 165.9 m | 1.1 | 2.3 |
+| s06 | sintetico | b-plana-9377 | ubicado | cuadricula-plana | 14 | 454.1 m | 1247.3 m | 3.6 | 2.4 |
+| s07 | sintetico | c-utm18n | ubicado | cuadricula-plana | 27 | 157.5 m | 400.5 m | 1.9 | 2.0 |
+| s08 | sintetico | c-utm18n | ubicado | cuadricula-plana | 26 | 201.4 m | 345.2 m | 2.5 | 1.9 |
+| s09 | sintetico | d-sin-cuadricula | ubicado | toponimos | 13 | 15.8 m | 43.1 m | 0.1 | 2.5 |
+| s10 | sintetico | d-sin-cuadricula-pantallazo | ubicado | toponimos | 10 | 8.7 m | 13.5 m | 0.0 | 1.5 |
+| s11 | sintetico | d-sin-cuadricula | ubicado | toponimos | 14 | 297.9 m | 978.9 m | 2.4 | 1.9 |
 | o01 | osm | ciudad | ubicado | toponimos | 15 | 9.5 m | 18.8 m | 2.0 | 0.6 |
 | o02 | osm | ciudad-pantallazo | ubicado | toponimos | 5 | 88.3 m | 107.0 m | 9.2 | 0.4 |
-| o03 | osm | regional | ubicado | toponimos | 43 | 147.9 m | 284.9 m | 1.0 | 1.6 |
-| o04 | osm | regional-pantallazo | ubicado | toponimos | 36 | 61.3 m | 122.2 m | 0.2 | 1.2 |
-| o05 | osm | regional | ubicado | toponimos | 23 | 28.1 m | 47.8 m | 0.4 | 0.8 |
-| o06 | osm | ciudad-control | ubicado | toponimos | 30 | 3.4 m | 6.2 m | 0.7 | 1.8 |
+| o03 | osm | regional | ubicado | toponimos | 43 | 147.9 m | 284.9 m | 1.0 | 1.3 |
+| o04 | osm | regional-pantallazo | ubicado | toponimos | 36 | 61.3 m | 122.2 m | 0.2 | 1.1 |
+| o05 | osm | regional | ubicado | toponimos | 23 | 28.1 m | 47.8 m | 0.4 | 0.7 |
+| o06 | osm | ciudad-control | ubicado | toponimos | 30 | 3.4 m | 6.2 m | 0.7 | 1.9 |
 | o07 | osm | ciudad-control | ubicado | toponimos | 7 | 7.6 m | 13.7 m | 0.8 | 0.5 |
 | o08 | osm | ciudad-control | abstencion | — | 0 | — m | — m | — | 0.3 |
 | o09 | osm | ciudad-control | abstencion | — | 0 | — m | — m | — | 0.2 |
+| p01 | plano | plano-pdf | ubicado | cuadricula-plana | 16 | 0.8 m | 1.4 m | 0.3 | 24.1 |
+| p02 | plano | plano-pdf | ubicado | cuadricula-plana | 29 | 1.1 m | 2.5 m | 0.2 | 19.2 |
+| p03 | plano | plano-pdf | ubicado | cuadricula-plana | 22 | 3.3 m | 6.1 m | 0.2 | 15.2 |
+| p04 | plano | plano-pdf | ubicado | cuadricula-plana | 27 | 0.3 m | 0.6 m | 0.3 | 19.5 |
+| p05 | plano | plano-pdf | ubicado | cuadricula-plana | 44 | 0.7 m | 1.2 m | 0.4 | 41.4 |
+| p06 | plano | plano-pdf | ubicado | cuadricula-plana | 22 | 1.7 m | 4.1 m | 0.2 | 16.0 |
+| p07 | plano | plano-pdf | ubicado | cuadricula-plana | 26 | 0.6 m | 1.1 m | 0.2 | 15.6 |
+| p08 | plano | plano-pdf | ubicado | cuadricula-plana | 18 | 0.9 m | 1.1 m | 0.6 | 27.5 |
+| c01 | plano | plano-control | ubicado | cuadricula-plana | 32 | 4.9 m | 8.4 m | 3.9 | 32.8 |
+| c02 | plano | plano-control | ubicado | cuadricula-plana | 8 | 0.9 m | 1.6 m | 0.7 | 32.8 |
+| c03 | plano | plano-control | ubicado | cuadricula-geografica | 26 | 4.4 m | 5.4 m | 1.7 | 24.4 |
+| c04 | plano | plano-control | ubicado | cuadricula-plana | 28 | 6.0 m | 8.7 m | 0.5 | 19.9 |
+| c05 | plano | plano-control | ubicado | cuadricula-plana | 28 | 0.1 m | 0.3 m | 0.1 | 24.0 |
+| c06 | plano | plano-control-origen-local | ubicado | cuadricula-geografica | 14 | sin verdad exacta (centro a 6.7 km de la cabecera) | — m | — | 15.5 |
+| c07 | plano | plano-control-origen-local | abstencion | — | 0 | — m | — m | — | 27.0 |
+| c08 | plano | plano-control-origen-local | ubicado | cuadricula-plana | 34 | sin verdad exacta (centro a 3.6 km de la cabecera) | — m | — | 32.3 |
+| c09 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 45.2 |
+| c10 | plano | plano-control-sin-verdad | ubicado | cuadricula-plana | 21 | sin verdad exacta (centro a 1.8 km de la cabecera) | — m | — | 4.8 |
+| c11 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 2.5 |
+| c12 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 9.1 |
+| c13 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 13.6 |
+| c14 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 1.3 |
+| c15 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 4.2 |
+| c16 | plano | plano-control-sin-verdad | abstencion | — | 0 | — m | — m | — | 1.5 |
+| c17 | plano | plano-control-sin-verdad | ubicado | cuadricula-plana | 11 | sin verdad exacta (centro a 6.6 km de la cabecera) | — m | — | 4.8 |
 
 ## Motivos de abstención y advertencias
 
@@ -85,7 +139,7 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 - **s02**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
 - **s03**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
 - **s04**: El mapa no nombra su datum: se asume WGS 84 (puede desplazar decenas a cientos de metros).
-- **s05**: Sistema de coordenadas: EPSG:9377 (el mapa nombra el origen nacional (CTM12)).
+- **s05**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (2 etiquetas leídas). / Sistema de coordenadas: EPSG:9377 (el mapa nombra el origen nacional (CTM12)).
 - **s12**: Sistema de coordenadas: EPSG:9377 (el mapa nombra el origen nacional (CTM12)).
 - **s06**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (1 etiquetas leídas). / Sistema de coordenadas: EPSG:9377 (el mapa nombra el origen nacional (CTM12)).
 - **s07**: Sistema de coordenadas: EPSG:32618 (UTM zona 18 N, WGS 84 (datum asumido si no se nombra)).
@@ -102,6 +156,29 @@ conjunto. Las cifras son optimistas hasta medir con mapas que no se usaron para 
 - **o07**: Ubicado por topónimos: las etiquetas suelen ir al lado del lugar y no encima, así que el error es mayor que con una cuadrícula.
 - **o08**: Solo 3 textos coinciden con lugares conocidos; se necesitan 4.
 - **o09**: Solo 3 textos coinciden con lugares conocidos; se necesitan 4.
+- **p01**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (3 etiquetas leídas). / Sistema de coordenadas: EPSG:3116 (el mapa nombra el origen Bogotá, MAGNA-SIRGAS).
+- **p02**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en Y (latitud/norte) (5 etiquetas leídas). / Sistema de coordenadas: EPSG:3115 (el mapa nombra el origen Oeste, MAGNA-SIRGAS).
+- **p03**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (1 etiquetas leídas). / Sistema de coordenadas: EPSG:3115 (el mapa nombra el origen Oeste, MAGNA-SIRGAS).
+- **p04**: Sistema de coordenadas: EPSG:3116 (el mapa nombra el origen Bogotá, MAGNA-SIRGAS).
+- **p05**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en Y (latitud/norte) (5 etiquetas leídas). / Sistema de coordenadas: EPSG:3116 (el mapa no nombra su origen; se prueban los orígenes de Colombia; con EPSG:3116 caen en su sitio 11 nombres de lugares del mapa y con el siguiente, 0).
+- **p06**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (2 etiquetas leídas). / Cuadrícula plana: el eje Y se rehízo con el giro y la escala del eje X: 4 etiquetas que no encajaban (probablemente de otro mapa dentro de la hoja o de una tabla) se descartaron y quedaron 8. / Sistema de coordenadas: EPSG:3116 (el mapa nombra el origen Bogotá, MAGNA-SIRGAS).
+- **p07**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (1 etiquetas leídas). / Sistema de coordenadas: EPSG:3117 (el mapa nombra el origen de forma ambigua (Oeste o Este Central o Este); con EPSG:3117 caen en su sitio 34 nombres de lugares del mapa y con el siguiente, 0).
+- **p08**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (2 etiquetas leídas). / Sistema de coordenadas: EPSG:3115 (el mapa nombra el origen Oeste, MAGNA-SIRGAS).
+- **c01**: Sistema de coordenadas: EPSG:3116 (el mapa nombra el origen Bogotá, MAGNA-SIRGAS).
+- **c02**: Sistema de coordenadas: EPSG:3116 (el mapa nombra el origen Bogotá, MAGNA-SIRGAS).
+- **c04**: Sistema de coordenadas: EPSG:3117 (el mapa nombra el origen Este Central, MAGNA-SIRGAS).
+- **c05**: Cuadrícula geográfica: los valores no siguen un intervalo regular; parecen números sueltos y no una cuadrícula. / Cuadrícula plana: el eje Y se rehízo con el giro y la escala del eje X: 15 etiquetas que no encajaban (probablemente de otro mapa dentro de la hoja o de una tabla) se descartaron y quedaron 10. / Sistema de coordenadas: EPSG:3117 (el mapa no nombra su origen; se prueban los orígenes de Colombia; con EPSG:3117 caen en su sitio 3 nombres de lugares del mapa y con el siguiente, 0).
+- **c07**: Cuadrícula geográfica: los valores no siguen un intervalo regular; parecen números sueltos y no una cuadrícula. / Hay una cuadrícula plana coherente, pero el mapa no nombra su origen; se prueban los orígenes de Colombia y los nombres de lugares no deciden entre ellos (EPSG:3118: 0, EPSG:3117: 0, EPSG:3116: 0 coincidencias). Indica el sistema con --crs (por ejemplo --crs EPSG:9377). / Los 8 topónimos que coinciden están amontonados en una parte pequeña de la imagen (803 × 2002 px): no alcanzan para ubicar el mapa entero sin arriesgarse.
+- **c08**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (1 etiquetas leídas). / Sistema de coordenadas: EPSG:3116 (el mapa no nombra su origen; se prueban los orígenes de Colombia; con EPSG:3116 caen en su sitio 9 nombres de lugares del mapa y con el siguiente, 0).
+- **c09**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (2 etiquetas leídas). / Hay una cuadrícula plana coherente, pero el mapa no nombra su origen; se prueban los orígenes de Colombia y los nombres de lugares no deciden entre ellos (EPSG:3116: 1, EPSG:3118: 0, EPSG:3117: 0 coincidencias). Indica el sistema con --crs (por ejemplo --crs EPSG:9377). / Los 4 topónimos que coinciden están amontonados en una parte pequeña de la imagen (1590 × 3370 px): no alcanzan para ubicar el mapa entero sin arriesgarse.
+- **c10**: Sistema de coordenadas: EPSG:3116 (el mapa nombra el origen Bogotá, MAGNA-SIRGAS).
+- **c11**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (2 etiquetas leídas). / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **c12**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (2 etiquetas leídas). / Hay una cuadrícula plana coherente, pero el mapa no nombra su origen; se prueban los orígenes de Colombia y los nombres de lugares no deciden entre ellos (EPSG:3116: 1, EPSG:3118: 0, EPSG:3117: 0 coincidencias). Indica el sistema con --crs (por ejemplo --crs EPSG:9377). / Los 4 topónimos que coinciden están amontonados en una parte pequeña de la imagen (800 × 476 px): no alcanzan para ubicar el mapa entero sin arriesgarse.
+- **c13**: Hay una cuadrícula plana coherente, pero el mapa no nombra su origen; se prueban los orígenes de Colombia y los nombres de lugares no deciden entre ellos (EPSG:3118: 0, EPSG:3117: 0, EPSG:3116: 0 coincidencias). Indica el sistema con --crs (por ejemplo --crs EPSG:9377). / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **c14**: Solo 0 textos coinciden con lugares conocidos; se necesitan 4.
+- **c15**: Cuadrícula plana: el eje Y se rehízo con el giro y la escala del eje X: 3 etiquetas que no encajaban (probablemente de otro mapa dentro de la hoja o de una tabla) se descartaron y quedaron 3. / Cuadrícula plana: el ajuste implica un giro de 4° / 10°; las etiquetas no describen una cuadrícula con el norte arriba. / Los topónimos no forman una ubicación coherente (se necesitan 4).
+- **c16**: Solo 0 textos coinciden con lugares conocidos; se necesitan 4.
+- **c17**: Cuadrícula geográfica: no hay al menos 3 etiquetas coherentes en X (longitud/este) ni en Y (latitud/norte) (3 etiquetas leídas). / Sistema de coordenadas: EPSG:3115 (el mapa nombra el origen Oeste, MAGNA-SIRGAS). / No hubo etiquetas en bordes opuestos para medir el giro: se asume el mapa sin girar.
 
 ## Tesseract (comparación)
 

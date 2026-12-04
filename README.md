@@ -83,6 +83,7 @@ Medido con 27 mapas cuya georreferencia verdadera se conoce ([detalle](docs/eval
 - Las 2 abstenciones son mapas de ciudad: sus etiquetas son barrios que no están en GeoNames. Abstenerse ahí es lo correcto.
 - Con Tesseract en lugar de PP-OCRv5 se ubican 15 de 27 (2 de 10 hojas USGS). El OCR pequeño hace la diferencia.
 - Tiempo en CPU de portátil: unos 2 s por mapa de tamaño pantalla y unos 18 s por hoja escaneada de 6000 px.
+- **¿Y con un modelo de visión (VLM)?** Lo medimos: Florence-2, SmolVLM y Qwen3-VL-2B no rescatan mapas y multiplican el tiempo por 10 a 50, así que no se integran ([experimento](docs/experimento-vlm.md)).
 - **Advertencia:** los parámetros se afinaron con este mismo conjunto. Las cifras son optimistas hasta medir con mapas nuevos; si tienes mapas que falla, abre un *issue*.
 
 ## Límites, dichos de frente

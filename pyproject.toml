@@ -30,6 +30,7 @@ superterritorio = "superterritorio.cli:main"
 include = ["superterritorio*"]
 
 [tool.setuptools.package-data]
+"superterritorio" = ["modelos/*", "nomenclator/*"]
 "superterritorio.app" = ["estatico/*", "estatico/fuentes/*", "estatico/leaflet/*", "estatico/leaflet/images/*"]
 
 [tool.pytest.ini_options]

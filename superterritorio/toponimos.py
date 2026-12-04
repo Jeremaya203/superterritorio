@@ -64,7 +64,8 @@ class Lugar:
 def nomenclator(pais: str | None) -> dict[str, list[Lugar]]:
     """Índice nombre normalizado → lugares. pais=None usa cities15000 (mundo)."""
     nombre = pais.upper() if pais else "cities15000"
-    ruta = cache_dir() / f"{nombre}.zip"
+    incluido = Path(__file__).parent / "nomenclator" / f"{nombre}.zip"  # ver nomenclator/NOTICE.md
+    ruta = incluido if incluido.exists() else cache_dir() / f"{nombre}.zip"
     if not ruta.exists():
         req = urllib.request.Request(URL_GEONAMES.format(nombre=nombre), headers={"User-Agent": "superterritorio"})
         with urllib.request.urlopen(req, timeout=120) as r, open(ruta.with_suffix(".tmp"), "wb") as f:

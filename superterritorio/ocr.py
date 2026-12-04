@@ -55,9 +55,14 @@ class RapidOCR:
 def _motor_rapidocr():
     from rapidocr import LangRec, ModelType, OCRVersion, RapidOCR as _R
 
+    # Modelos incluidos en el paquete: nada se descarga al usarlo (ver modelos/NOTICE.md)
+    modelos = Path(__file__).parent / "modelos"
     return _R(
         params={
             "Global.log_level": "error",
+            "Det.model_path": str(modelos / "ch_PP-OCRv5_det_mobile.onnx"),
+            "Rec.model_path": str(modelos / "latin_PP-OCRv5_rec_mobile.onnx"),
+            "Cls.model_path": str(modelos / "ch_ppocr_mobile_v2.0_cls_mobile.onnx"),
             "Det.ocr_version": OCRVersion.PPOCRV5,
             "Det.model_type": ModelType.MOBILE,
             "Det.limit_side_len": MOSAICO,

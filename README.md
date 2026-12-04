@@ -2,7 +2,7 @@
 
 **Pega un mapa, te lo devuelvo en su lugar.**
 
-`superterritorio` georreferencia automáticamente la imagen de un mapa (un escaneo, una página de PDF, un pantallazo) leyendo lo que el propio mapa dice: las coordenadas del margen o, si no hay cuadrícula, los nombres de lugares. Corre en tu computador, sin cuenta ni conexión (salvo para descargar una vez el nomenclátor de topónimos), y entrega archivos que QGIS abre directamente.
+`superterritorio` georreferencia automáticamente la imagen de un mapa (un escaneo, una página de PDF, un pantallazo) leyendo lo que el propio mapa dice: las coordenadas del margen o, si no hay cuadrícula, los nombres de lugares. Corre en tu computador, sin cuenta y sin conexión: los modelos del OCR (unos 13 MB) y el nomenclátor de Colombia y de las ciudades del mundo vienen dentro del paquete. Entrega archivos que QGIS abre directamente.
 
 Cuando la evidencia no alcanza, **no inventa una ubicación**: se abstiene y dice por qué.
 

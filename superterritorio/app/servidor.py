@@ -300,6 +300,29 @@ def _vista(img: np.ndarray, destino: Path) -> None:
 
 # ------------------------------------------------- remuestreo a Web Mercator
 
+MARGEN_VENTANA = 0.02  # fracción de la imagen que se deja alrededor de los puntos usados
+
+
+def ventana_del_mapa(res: Resultado, ancho: int, alto: int) -> tuple[float, float, float, float]:
+    """Parte de la imagen que corresponde al mapa ubicado: (col_min, col_max, fila_min, fila_max).
+
+    Con cuadrícula, las etiquetas usadas rodean el marco del mapa principal: lo que queda
+    lejos de ellas (cartelas, mapas de localización, leyendas) tiene otra escala y otra
+    ubicación, y dibujarlo con la georreferencia del principal lo pondría donde no es.
+    Con topónimos (los nombres están dentro del mapa) o pocos puntos, la imagen entera."""
+    usados = [p for p in res.puntos if p.usado]
+    if not res.metodo.startswith("cuadricula") or len(usados) < 4:
+        return 0.0, float(ancho), 0.0, float(alto)
+    cs = [p.columna for p in usados]
+    fs = [p.fila for p in usados]
+    mc, mf = MARGEN_VENTANA * ancho, MARGEN_VENTANA * alto
+    c0, c1 = max(0.0, min(cs) - mc), min(float(ancho), max(cs) + mc)
+    f0, f1 = max(0.0, min(fs) - mf), min(float(alto), max(fs) + mf)
+    if (c1 - c0) < 0.2 * ancho or (f1 - f0) < 0.2 * alto:  # puntos en una sola franja: no se recorta
+        return 0.0, float(ancho), 0.0, float(alto)
+    return c0, c1, f0, f1
+
+
 def superposicion(res: Resultado, img: np.ndarray, destino: Path) -> dict | None:
     """PNG de la imagen remuestreada a Web Mercator (vecino más cercano, transparente
     fuera del mapa) y sus límites en grados, para ponerlo con un imageOverlay."""
@@ -307,13 +330,15 @@ def superposicion(res: Resultado, img: np.ndarray, destino: Path) -> dict | None
 
     alto, ancho = img.shape[:2]
     g0, g1, g2, g3, g4, g5 = res.geotransform
+    c_min, c_max, f_min, f_max = ventana_del_mapa(res, ancho, alto)
     a_merc = Transformer.from_crs(res.crs, "EPSG:3857", always_xy=True)
     de_merc = Transformer.from_crs("EPSG:3857", res.crs, always_xy=True)
     a_geo = Transformer.from_crs("EPSG:3857", "EPSG:4326", always_xy=True)
 
     t = np.linspace(0.0, 1.0, 65)
-    cols = np.concatenate([t * ancho, np.full_like(t, ancho), (1 - t) * ancho, np.zeros_like(t)])
-    filas = np.concatenate([np.zeros_like(t), t * alto, np.full_like(t, alto), (1 - t) * alto])
+    an, al = c_max - c_min, f_max - f_min
+    cols = c_min + np.concatenate([t * an, np.full_like(t, an), (1 - t) * an, np.zeros_like(t)])
+    filas = f_min + np.concatenate([np.zeros_like(t), t * al, np.full_like(t, al), (1 - t) * al])
     mx, my = a_merc.transform(g0 + cols * g1 + filas * g2, g3 + cols * g4 + filas * g5)
     mx, my = np.asarray(mx), np.asarray(my)
     if not (np.all(np.isfinite(mx)) and np.all(np.isfinite(my))):
@@ -330,7 +355,7 @@ def superposicion(res: Resultado, img: np.ndarray, destino: Path) -> dict | None
 
     # Si cada píxel de salida cubre varios de la imagen, se reduce antes (promedio por
     # bloques) para que el vecino más cercano no produzca moiré en hojas escaneadas.
-    px_merc = math.hypot(mx[64] - mx[0], my[64] - my[0]) / ancho  # lado superior
+    px_merc = math.hypot(mx[64] - mx[0], my[64] - my[0]) / an  # lado superior
     factor = max(1, int(escala / px_merc)) if px_merc > 0 else 1
     fuente = img
     if factor > 1:
@@ -347,7 +372,7 @@ def superposicion(res: Resultado, img: np.ndarray, destino: Path) -> dict | None
     dx, dy = X - g0, Y - g3
     c = (g5 * dx - g2 * dy) / det
     f = (-g4 * dx + g1 * dy) / det
-    dentro = np.isfinite(c) & np.isfinite(f) & (c >= 0) & (c < ancho) & (f >= 0) & (f < alto)
+    dentro = np.isfinite(c) & np.isfinite(f) & (c >= c_min) & (c < c_max) & (f >= f_min) & (f < f_max)
     ci = np.clip(np.nan_to_num(c * fw), 0, fuente.shape[1] - 1).astype(np.intp)
     fi = np.clip(np.nan_to_num(f * fa), 0, fuente.shape[0] - 1).astype(np.intp)
     rgba = np.zeros((h, w, 4), np.uint8)

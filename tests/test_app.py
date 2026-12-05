@@ -303,3 +303,18 @@ def test_reubicar_con_escala_y_descartes(servidor, tmp_path):
     # 3) recuperar los descartados
     codigo, _, cuerpo = _reubicar(servidor, j["id"], {"excluir": []})
     assert len(json.loads(cuerpo)["resultado"]["puntos"]) == len(r2["puntos"])
+
+
+def test_ventana_del_mapa_recorta_las_cartelas():
+    """Con cuadrícula, la superposición se limita al marco que rodean los puntos usados;
+    con topónimos o pocos puntos, la imagen entera."""
+    from superterritorio.app.servidor import ventana_del_mapa
+    from superterritorio.modelos import PuntoControl, Resultado
+
+    marco = [PuntoControl(c, f, "X", 0.0, "") for c, f in ((100, 50), (900, 50), (100, 600), (900, 600))]
+    cartela = PuntoControl(500, 950, "X", 0.0, "", usado=False)
+    r = Resultado("ubicado", "cuadricula-plana", "EPSG:9377", (0, 1, 0, 0, 0, -1), marco + [cartela], 1.0, [])
+    c0, c1, f0, f1 = ventana_del_mapa(r, 1000, 1000)
+    assert c0 == 80 and c1 == 920 and f0 == 30 and f1 == 620  # la cartela de abajo queda fuera
+    r.metodo = "toponimos"
+    assert ventana_del_mapa(r, 1000, 1000) == (0.0, 1000.0, 0.0, 1000.0)

@@ -1,0 +1,68 @@
+name: ejecutables
+
+# Compila los ejecutables de Windows y Linux, los prueba y, si se empujó una etiqueta
+# v*, los adjunta a la versión (release) de GitHub. Linux se compila en Ubuntu 22.04
+# para que corra también en distribuciones con una glibc más vieja.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compilar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            nombre: windows-x64
+            ext: .exe
+          - os: ubuntu-22.04
+            nombre: linux-x64
+            ext: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install . "pyinstaller>=6.10"
+      - run: pyinstaller --noconfirm --clean empaquetado/superterritorio.spec
+      - name: Prueba de humo
+        run: python empaquetado/humo.py dist/superterritorio${{ matrix.ext }}
+      - name: Nombre con versión
+        shell: bash
+        run: |
+          v=$(python -c "import superterritorio; print(superterritorio.__version__)")
+          mkdir salida
+          cp "dist/superterritorio${{ matrix.ext }}" "salida/superterritorio-$v-${{ matrix.nombre }}${{ matrix.ext }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.nombre }}
+          path: salida/*
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: empaquetado
+      - run: cp empaquetado/NOTAS-VERSION.md notas.md
+      - uses: actions/download-artifact@v8
+        with:
+          path: salida
+          merge-multiple: true
+      - name: Adjuntar a la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd salida
+          sha256sum superterritorio-* > SHA256SUMS.txt
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "superterritorio $GITHUB_REF_NAME" --notes-file ../notas.md
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber superterritorio-* SHA256SUMS.txt

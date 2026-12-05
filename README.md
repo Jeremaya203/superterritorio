@@ -38,6 +38,10 @@ Recibe PNG, JPEG, TIFF, GIF, BMP, WebP y PDF (con `--pagina` y `--dpi` para eleg
 
 ## Instalación
 
+**Sin instalar nada:** descarga el ejecutable de Windows o de Linux en [la última versión](https://github.com/Jeremaya203/superterritorio/releases/latest). Con doble clic se abre la aplicación en tu navegador; todo se procesa en tu computador.
+
+**Con Python** (3.10 o más reciente):
+
 ```bash
 pip install git+https://github.com/Jeremaya203/superterritorio
 superterritorio ubicar mi-mapa.png -o salida/

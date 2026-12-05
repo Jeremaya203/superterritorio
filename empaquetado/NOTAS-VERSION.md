@@ -7,6 +7,8 @@ Al abrirlo se abre la aplicación en tu navegador, en `http://127.0.0.1`. Todo s
 
 Desde la consola también funciona como línea de órdenes: `superterritorio ubicar mapa.pdf`.
 
-Verifica la descarga con `SHA256SUMS.txt`.
+Para QGIS (3.28 o más reciente): `superterritorio_qgis-….zip`, en *Complementos › Instalar desde ZIP*; en el panel, indica el ejecutable que descargaste.
+
+Verifica la descarga con `SHA256SUMS.txt` (cubre los ejecutables).
 
 **Licencia:** AGPL-3.0-or-later; el código fuente de esta versión está en este repositorio, en la etiqueta de la versión. Los ejecutables incluyen componentes de terceros con sus propias licencias (Python, NumPy, Pillow, pyproj y PROJ, ONNX Runtime, OpenCV, RapidOCR y los modelos PP-OCR, pypdfium2 y PDFium, Leaflet, datos de GeoNames y OpenStreetMap); ver `empaquetado/TERCEROS.md`. Licencia comercial: provident.iacol@gmail.com.

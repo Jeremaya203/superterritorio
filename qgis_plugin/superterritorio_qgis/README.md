@@ -22,6 +22,6 @@ Si lo ubica, agrega la imagen georreferenciada (world file + CRS), acerca la vis
 
 ## Licencia
 
-El plugin es GPL-2.0-or-later (requisito del repositorio oficial de complementos de QGIS). El núcleo de superterritorio sigue bajo MIT; el plugin no lo incluye, lo ejecuta como programa aparte. Detalle en [LICENSE](LICENSE).
+El plugin es GPL-2.0-or-later (requisito del repositorio oficial de complementos de QGIS). El núcleo de superterritorio está bajo AGPL-3.0-or-later; el plugin no lo incluye, lo ejecuta como programa aparte. Detalle en [LICENSE](LICENSE).
 
 Hecho por Fabián Orlando López Cruz ([Provident.ia](https://provident-ia.com)).

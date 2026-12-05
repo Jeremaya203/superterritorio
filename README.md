@@ -64,7 +64,7 @@ pipx install git+https://github.com/Jeremaya203/superterritorio   # el CLI, una 
 python herramientas/empaquetar_plugin.py                         # → dist/superterritorio_qgis-0.1.0.zip
 ```
 
-En QGIS: *Complementos › Instalar desde ZIP*. El plugin es GPL-2.0-or-later (lo exige el repositorio de complementos de QGIS); el núcleo sigue bajo MIT. Detalle en [qgis_plugin/superterritorio_qgis/README.md](qgis_plugin/superterritorio_qgis/README.md).
+En QGIS: *Complementos › Instalar desde ZIP*. El plugin es GPL-2.0-or-later (lo exige el repositorio de complementos de QGIS); el núcleo está bajo AGPL-3.0-or-later. Detalle en [qgis_plugin/superterritorio_qgis/README.md](qgis_plugin/superterritorio_qgis/README.md).
 
 ## Qué tan bien funciona
 
@@ -131,7 +131,9 @@ QT_QPA_PLATFORM=offscreen python3 qgis_plugin/pruebas/probar_en_qgis.py   # plug
 
 **Hecho por [Fabián Orlando López Cruz](https://www.linkedin.com/in/fabian-orlando-lopez-cruz-40977b259), creador de [Provident.ia](https://provident-ia.com).** Geógrafo y desarrollador full stack e IA con SIG. superterritorio es un proyecto personal de su autor y lleva la identidad visual de Provident.ia, su marca.
 
-- Código: licencia MIT, © 2026 Fabián Orlando López Cruz. El plugin de QGIS (`qgis_plugin/`) se distribuye bajo GPL-2.0-or-later, como exige el repositorio oficial de QGIS.
+- Código: licencia [AGPL-3.0-or-later](LICENSE), © 2026 Fabián Orlando López Cruz. Puedes usarlo, estudiarlo, modificarlo y redistribuirlo; si lo modificas y lo ofreces a otros, también como servicio en línea, debes publicar tu código bajo la misma licencia. Las versiones publicadas hasta la v0.1 (commit `42854f8`) siguen bajo la licencia MIT con la que salieron.
+- **Licencia comercial:** si quieres incluir superterritorio en un producto o servicio cerrado, sin las obligaciones de la AGPL, escribe a provident.iacol@gmail.com.
+- El plugin de QGIS (`qgis_plugin/`) se distribuye bajo GPL-2.0-or-later, como exige el repositorio oficial de QGIS; ejecuta el núcleo como programa aparte.
 - El nombre y el logo de Provident.ia no están cubiertos por la licencia del código.
 - OCR: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0) vía [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache-2.0). Topónimos: [GeoNames](https://www.geonames.org/) (CC BY 4.0) y [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors, ODbL 1.0; el archivo `nomenclator/CO-osm.tsv.gz` se distribuye bajo ODbL). Sistemas de coordenadas: [PROJ](https://proj.org/) vía pyproj. Interfaz: [Leaflet](https://leafletjs.com/) (BSD-2) y teselas de [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors); fuentes Cormorant Garamond, DM Sans y Courier Prime (SIL OFL 1.1).
 

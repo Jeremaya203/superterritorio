@@ -20,4 +20,4 @@ Se incluyen para que la ubicación por topónimos funcione sin conexión. Otros 
 Datos © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright),
 disponibles bajo la [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 Este archivo es una base de datos derivada y se distribuye bajo la misma licencia ODbL;
-no la cubre la licencia MIT del código.
+no la cubre la licencia AGPL del código.

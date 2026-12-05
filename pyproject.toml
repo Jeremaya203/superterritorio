@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Pega un mapa, te lo devuelvo en su lugar: georreferenciación automática de imágenes de mapas, local y verificable."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { text = "AGPL-3.0-or-later" }
 authors = [{ name = "Fabián Orlando López Cruz" }]
 dependencies = [
   "numpy>=1.26",

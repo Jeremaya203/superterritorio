@@ -140,6 +140,11 @@ class PanelUbicar(QWidget):
         fila.addWidget(self.cmd_instalar, 1)
         fila.addWidget(copiar)
         va.addLayout(fila)
+        t3 = QLabel(f"O, sin instalar Python, descarga el ejecutable de Windows o Linux de "
+                    f"<a href='{nucleo.DESCARGAS}'>la última versión</a> e indícalo abajo.")
+        t3.setWordWrap(True)
+        t3.setOpenExternalLinks(True)
+        va.addWidget(t3)
         t2 = QLabel("¿Ya la tienes en otro lugar? Indica el ejecutable:")
         t2.setWordWrap(True)
         va.addWidget(t2)

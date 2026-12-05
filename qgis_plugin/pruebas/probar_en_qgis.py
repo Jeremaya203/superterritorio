@@ -140,7 +140,7 @@ def main() -> int:
     comprobar(ext.width() < 0.25 and ext.height() < 0.25, "y no es desmesurada (márgenes incluidos)")
     c = ext.center()
     comprobar(abs(c.x() + 122.31) < 0.03 and abs(c.y() - 37.81) < 0.03, f"centro ≈ (−122.3, 37.8): {c.x():.3f}, {c.y():.3f}")
-    comprobar(Path(capa.source()).parent == salida and (salida / "u07.jgw").exists(), "imagen junto a su world file")
+    comprobar(Path(capa.source()) == salida / "u07-georreferenciado.tif", "la capa es el GeoTIFF (georreferencia dentro del archivo)")
     pts = panel.capa_puntos
     usados = sum(1 for f in pts.getFeatures() if f["usado"] == 1)
     comprobar(pts is not None and pts.featureCount() == len(res.puntos) and usados >= 6,

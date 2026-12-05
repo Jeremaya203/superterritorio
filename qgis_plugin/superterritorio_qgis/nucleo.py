@@ -17,6 +17,7 @@ from pathlib import Path
 NOMBRE = "superterritorio"
 COMANDO_INSTALAR = "pipx install git+https://github.com/Jeremaya203/superterritorio"
 REPOSITORIO = "https://github.com/Jeremaya203/superterritorio"
+DESCARGAS = REPOSITORIO + "/releases/latest"
 
 EXT_IMAGEN = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".gif"}
 EXT_ADMITIDAS = EXT_IMAGEN | {".pdf"}

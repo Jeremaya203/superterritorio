@@ -10,6 +10,8 @@ Panel acoplable que georreferencia automáticamente la imagen de un mapa (escane
    pipx install git+https://github.com/Jeremaya203/superterritorio
    ```
 
+   O, sin instalar Python, descarga el ejecutable de Windows o Linux de [la última versión](https://github.com/Jeremaya203/superterritorio/releases/latest) e indícalo en el panel.
+
    El plugin la ejecuta aparte, como subproceso, para que sus dependencias (OCR, ONNX Runtime) no choquen con el Python de QGIS. La busca en este orden: la ruta que indiques en el panel, el `PATH` y `~/.local/bin` (donde la deja pipx).
 
 2. En QGIS: *Complementos › Administrar e instalar complementos › Instalar desde ZIP* y elige `superterritorio_qgis-<versión>.zip` (se genera con `python herramientas/empaquetar_plugin.py`).

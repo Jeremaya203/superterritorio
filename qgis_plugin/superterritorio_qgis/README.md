@@ -18,7 +18,7 @@ Panel acoplable que georreferencia automáticamente la imagen de un mapa (escane
 
 *Ráster › superterritorio › Ubicar mapa* abre el panel. Elige una capa ráster del proyecto o un archivo (PNG, JPEG, TIFF, GIF o PDF) y pulsa **Ubicar mapa**. En *Opciones* están el país para los topónimos, el CRS (si el mapa no lo dice), solo cuadrícula, página y dpi del PDF, la carpeta de salida (por defecto `superterritorio/` junto al mapa) y la ruta del ejecutable.
 
-Si lo ubica, agrega la imagen georreferenciada (world file + CRS), acerca la vista y, si quieres, una capa de puntos de control (verde: usados; rojo: descartados, con texto leído y residuo). Si se abstiene, dice por qué y qué probar. **Abrir reporte** muestra el HTML punto por punto; **Georreferenciador** abre el de QGIS y copia la ruta del archivo `.points` para cargarlo (QGIS no ofrece una API para cargarlo directamente).
+Si lo ubica, agrega la imagen georreferenciada (el GeoTIFF que escribe el núcleo; con versiones anteriores, la imagen con su world file), acerca la vista y, si quieres, una capa de puntos de control (verde: usados; rojo: descartados, con texto leído y residuo). Si se abstiene, dice por qué y qué probar. **Abrir reporte** muestra el HTML punto por punto; **Georreferenciador** abre el de QGIS y copia la ruta del archivo `.points` para cargarlo (QGIS no ofrece una API para cargarlo directamente).
 
 ## Licencia
 

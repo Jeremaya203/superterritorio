@@ -289,13 +289,16 @@ def extension(gt, ancho: int, alto: int) -> tuple[float, float, float, float]:
 
 
 def preparar_imagen(res: Resultado, mapa: str | os.PathLike, salida: str | os.PathLike) -> Path:
-    """La imagen que debe abrirse junto a su world file.
+    """La imagen que debe abrirse ya ubicada.
 
-    Para un PDF, el CLI ya guardó la página como PNG. Para una imagen, el world
-    file queda en la carpeta de salida: se copia ahí la imagen para que GDAL los
-    encuentre juntos (el original no se toca).
+    Si el CLI escribió el GeoTIFF, ese es: lleva la georreferencia dentro. Con un CLI
+    anterior, sin GeoTIFF: para un PDF, la página guardada como PNG; para una imagen,
+    se copia a la carpeta de salida junto a su world file (el original no se toca).
     """
     mapa, salida = Path(mapa), Path(salida)
+    tif = res.archivo("-georreferenciado.tif")
+    if tif and Path(tif).exists():
+        return Path(tif)
     if es_pdf(mapa):
         png = res.archivo(".png")
         return Path(png) if png else salida / (mapa.stem + ".png")

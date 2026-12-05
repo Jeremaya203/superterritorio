@@ -170,7 +170,7 @@ def test_ubicar_de_punta_a_punta(servidor, tmp_path):
 
     nombres = {a["nombre"] for a in r["archivos"]}
     assert {"mapa.png", "mapa.pgw", "mapa.prj", "mapa.png.aux.xml", "mapa.png.points",
-            "mapa.json", "mapa.html"} <= nombres
+            "mapa.json", "mapa.html", "mapa-georreferenciado.tif"} <= nombres
     codigo, cab, pgw = _pedir(servidor + next(a["url"] for a in r["archivos"] if a["nombre"] == "mapa.pgw"))
     assert codigo == 200 and "attachment" in cab["Content-Disposition"] and len(pgw.split()) == 6
 

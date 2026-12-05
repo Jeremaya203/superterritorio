@@ -26,11 +26,15 @@ Por cada mapa, en la carpeta de salida:
 
 | Archivo | Para qué |
 |---|---|
-| `mapa.pgw` / `.jgw` / `.tfw` | *World file*: QGIS y GDAL ubican la imagen al abrirla |
+| `mapa-georreferenciado.tif` | **GeoTIFF**: la imagen con su ubicación y su sistema de coordenadas dentro del mismo archivo; QGIS, ArcGIS y GDAL lo abren en su sitio |
+| `mapa.pgw` / `.jgw` / `.tfw` | *World file*: la misma ubicación como archivo acompañante de la imagen original (o del PNG, si la entrada era un PDF) |
 | `mapa.prj` y `mapa.png.aux.xml` | El sistema de coordenadas |
 | `mapa.png.points` | Puntos de control para el georreferenciador de QGIS, por si quieres revisarlos o ajustar a mano |
 | `mapa.html` | Reporte: cada punto usado (verde) o descartado (rojo) con su motivo y su residuo |
 | `mapa.json` | Lo mismo, para máquinas |
+| `mapa.png` | Solo si la entrada es un PDF: la página convertida en imagen |
+
+Recibe PNG, JPEG, TIFF, GIF, BMP, WebP y PDF (con `--pagina` y `--dpi` para elegir la página y la resolución).
 
 ## Instalación
 

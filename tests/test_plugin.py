@@ -213,6 +213,13 @@ def test_preparar_imagen_pdf_usa_el_png_del_cli(tmp_path):
     assert nucleo.preparar_imagen(r, tmp_path / "atlas.pdf", tmp_path) == tmp_path / "atlas.png"
 
 
+def test_preparar_imagen_prefiere_el_geotiff(tmp_path):
+    tif = tmp_path / "hoja-georreferenciado.tif"
+    tif.write_bytes(b"II*\x00")
+    r = nucleo.desde_dict({**UBICADO, "archivos": [str(tmp_path / "hoja.jgw"), str(tif)]})
+    assert nucleo.preparar_imagen(r, tmp_path / "otra" / "hoja.jpg", tmp_path) == tif
+
+
 # --- CLI --json ------------------------------------------------------------------
 
 def test_cli_json_mapa_inexistente(capsys, tmp_path):

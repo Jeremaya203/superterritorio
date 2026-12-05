@@ -1,4 +1,4 @@
-"""Archivos de salida: world file, .prj, .aux.xml, puntos de QGIS, JSON y reporte HTML."""
+"""Archivos de salida: GeoTIFF, world file, .prj, .aux.xml, puntos de QGIS, JSON y reporte HTML."""
 
 from __future__ import annotations
 
@@ -73,6 +73,10 @@ def escribir(res: Resultado, img: np.ndarray, entrada: Path, salida: Path) -> li
         pts = Path(str(base) + ext + ".points")
         pts.write_text(puntos_qgis(res, crs))
         escritos += [wf, prj, aux, pts]
+        # la imagen y su georreferencia en un solo archivo, que cualquier SIG abre ubicado
+        from . import geotiff
+
+        escritos += geotiff.escribir(salida / f"{entrada.stem}-georreferenciado.tif", img, res.geotransform, res.crs)
 
     rep = base.with_suffix(".html")
     rep.write_text(reporte_html(res, img, entrada.name), encoding="utf-8")

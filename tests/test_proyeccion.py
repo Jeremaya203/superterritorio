@@ -57,3 +57,21 @@ def test_hoja_pequena_sigue_en_grados():
     res = ubicar_imagen(np.zeros((alto, ancho, 3), np.uint8), textos=textos, usar_toponimos=False,
                         datum="EPSG:4326")
     assert res.estado == "ubicado" and res.crs == "EPSG:4326"
+
+
+def test_geotiff_lo_lee_gdal(tmp_path):
+    """El GeoTIFF lleva la georreferencia dentro: GDAL lee la misma transformación y el
+    mismo CRS, también la transversa de Mercator local (sin código EPSG)."""
+    rasterio = __import__("pytest").importorskip("rasterio")
+    from superterritorio import geotiff, proyeccion
+
+    img = np.zeros((40, 60, 3), np.uint8)
+    for crs, gt in [("EPSG:9377", (4842000.0, 1.5, 0.0, 2039000.0, 0.0, -1.5)),
+                    ("EPSG:4267", (-122.5, 1e-4, 2e-7, 37.9, 3e-7, -1e-4)),
+                    (proyeccion.crs_local("EPSG:4267", -123.0).to_wkt(), (-96547.5, 32.87, 0.0, 4215308.4, 0.0, -32.88))]:
+        ruta = tmp_path / "m.tif"
+        assert geotiff.escribir(ruta, img, gt, crs) == [ruta]
+        with rasterio.open(ruta) as r:
+            t = r.transform
+            assert np.allclose([t.c, t.a, t.b, t.f, t.d, t.e], gt)
+            assert CRS.from_wkt(r.crs.to_wkt()).equals(CRS.from_user_input(crs), ignore_axis_order=True)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-import subprocess
+import subprocess  # nosec B404
 import time
 
 from qgis.core import QgsTask
@@ -31,8 +31,10 @@ class TareaUbicar(QgsTask):
         if os.name == "nt":
             opciones["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         try:
-            proc = subprocess.Popen(self.comando, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                    stdin=subprocess.DEVNULL, env=nucleo.entorno_limpio(), **opciones)
+            # Lista de argumentos sin shell; el ejecutable lo elige la persona (ver .bandit).
+            proc = subprocess.Popen(  # nosec B603
+                self.comando, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                stdin=subprocess.DEVNULL, env=nucleo.entorno_limpio(), **opciones)
         except OSError as e:
             self.resultado = nucleo.Resultado("error", motivos=[f"No se pudo ejecutar {self.comando[0]}: {e}"])
             return False

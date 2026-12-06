@@ -1,0 +1,9 @@
+[bandit]
+# El plugin ejecuta la herramienta de línea de comandos superterritorio como programa aparte,
+# para que sus dependencias (OCR, ONNX Runtime) no choquen con el Python de QGIS (tarea.py).
+# El comando es una lista de argumentos, sin shell (shell=False): ejecutable que la persona
+# eligió o que se encontró en el PATH/pipx, subcomando fijo «ubicar», la ruta del mapa y opciones
+# validadas en nucleo.construir_comando. No se interpola texto en una línea de shell.
+# The plugin runs the superterritorio command-line tool as a separate process (list of arguments,
+# no shell), so its dependencies do not clash with QGIS's Python.
+skips = B404,B603

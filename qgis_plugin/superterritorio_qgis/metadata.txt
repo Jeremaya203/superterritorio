@@ -3,11 +3,11 @@ name=superterritorio
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
 supportsQt6=True
-description=Georreferencia automáticamente la imagen de un mapa leyendo sus coordenadas o sus topónimos. / Automatically georeferences a map image by reading its coordinate labels or place names.
-about=Pega un mapa, te lo devuelvo en su lugar. superterritorio lee el texto de la imagen de un mapa (escaneo, página de PDF, pantallazo), interpreta las etiquetas de coordenadas del margen o, si no hay cuadrícula, los nombres de lugares, y ajusta la georreferencia con RANSAC. Cuando la evidencia no alcanza, se abstiene y dice por qué. El plugin necesita la herramienta de línea de comandos instalada aparte (pipx install git+https://github.com/Jeremaya203/superterritorio); así sus dependencias (ONNX Runtime, OCR) no chocan con el Python de QGIS.
+description=Automatically georeferences a map image by reading its coordinate labels or place names. / Georreferencia automáticamente la imagen de un mapa leyendo sus coordenadas o sus topónimos.
+about=Paste a map, get it back in place. superterritorio reads the text in a map image (scan, PDF page, screenshot), parses the coordinate labels in the margin or, when there is no grid, the place names, and fits the georeference with RANSAC. When the evidence is not enough it abstains and says why. The plugin needs the command-line tool installed separately (pipx install git+https://github.com/Jeremaya203/superterritorio, or the Windows/Linux executable from the latest GitHub release), so its dependencies (ONNX Runtime, OCR) do not clash with QGIS's Python.
 	---
-	Paste a map, get it back in place. superterritorio reads the text in a map image (scan, PDF page, screenshot), parses the coordinate labels in the margin or, when there is no grid, the place names, and fits the georeference with RANSAC. When the evidence is not enough it abstains and says why. The plugin needs the command-line tool installed separately (pipx install git+https://github.com/Jeremaya203/superterritorio, or the Windows/Linux executable from the latest GitHub release), so its dependencies (ONNX Runtime, OCR) do not clash with QGIS's Python.
-version=0.2.0
+	Pega un mapa, te lo devuelvo en su lugar. superterritorio lee el texto de la imagen de un mapa (escaneo, página de PDF, pantallazo), interpreta las etiquetas de coordenadas del margen o, si no hay cuadrícula, los nombres de lugares, y ajusta la georreferencia con RANSAC. Cuando la evidencia no alcanza, se abstiene y dice por qué. El plugin necesita la herramienta de línea de comandos instalada aparte (pipx install git+https://github.com/Jeremaya203/superterritorio); así sus dependencias (ONNX Runtime, OCR) no chocan con el Python de QGIS.
+version=0.2.1
 author=Fabián Orlando López Cruz, creador de Provident.ia
 email=provident.iacol@gmail.com
 homepage=https://github.com/Jeremaya203/superterritorio
@@ -17,8 +17,9 @@ license=GPL-2.0-or-later
 tags=georeferencing,georreferenciación,raster,ocr,scanned maps,mapas escaneados,gcp,toponyms,historical maps
 category=Raster
 icon=icon.svg
-experimental=True
+experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=0.2.0 Planos de Colombia (MAGNA-SIRGAS, CTM12), barrios y veredas de OSM, hojas grandes en transversa de Mercator local, salida en GeoTIFF, freno a ubicaciones falsas.
+changelog=0.2.1 First non-experimental release; English-first description. / Primera versión estable en el repositorio de QGIS.
+    0.2.0 Planos de Colombia (MAGNA-SIRGAS, CTM12), barrios y veredas de OSM, hojas grandes en transversa de Mercator local, salida en GeoTIFF, freno a ubicaciones falsas.
     0.1.0 Primera versión: panel acoplable, ejecución en segundo plano, capa de puntos de control y reporte.

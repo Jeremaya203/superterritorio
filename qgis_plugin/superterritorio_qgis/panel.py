@@ -33,7 +33,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from . import capas, nucleo
+from . import barrido, capas, nucleo
 from .tarea import TareaUbicar
 
 CARPETA = Path(__file__).resolve().parent
@@ -85,6 +85,7 @@ class PanelUbicar(QWidget):
         self.ultimo_mapa: Path | None = None
         self.capa_resultado: QgsRasterLayer | None = None
         self.capa_puntos = None
+        self.barrido: barrido.HerramientaBarrido | None = None
         self.ayuda = nucleo.Ayuda()  # lo que la persona indicó para el mapa actual
         self._reubicando = False
         self._reloj = QTimer(self)
@@ -92,6 +93,7 @@ class PanelUbicar(QWidget):
         self._reloj.timeout.connect(self._tic)
         self._construir()
         self.buscar_ejecutable()
+        QgsProject.instance().layersWillBeRemoved.connect(self._capas_que_se_van)
 
     # --- Construcción -----------------------------------------------------------
     def _construir(self) -> None:
@@ -248,7 +250,12 @@ class PanelUbicar(QWidget):
         self.b_georef = QPushButton("Georreferenciador")
         self.b_georef.setToolTip("Revisar o ajustar los puntos a mano en el Georreferenciador de QGIS")
         self.b_georef.clicked.connect(self.abrir_georreferenciador)
+        self.b_barrido = QPushButton("Comparar")
+        self.b_barrido.setCheckable(True)
+        self.b_barrido.setToolTip("Barrido: arrastra sobre el mapa para destapar lo que hay debajo de la imagen ubicada")
+        self.b_barrido.toggled.connect(self.alternar_barrido)
         fb.addWidget(self.b_reporte)
+        fb.addWidget(self.b_barrido)
         fb.addWidget(self.b_georef)
         vt.addLayout(fb)
         self.nota = QLabel()
@@ -545,6 +552,7 @@ class PanelUbicar(QWidget):
             self._mostrar_error(res.motivos)
 
     def _cargar(self, res: nucleo.Resultado) -> None:
+        self.cerrar_barrido()  # el barrido era de la capa anterior
         if self._reubicando:  # el resultado nuevo reemplaza las capas del anterior
             proyecto = QgsProject.instance()
             for capa in (self.capa_resultado, self.capa_puntos):
@@ -567,6 +575,7 @@ class PanelUbicar(QWidget):
         self.texto.setText(cuerpo)
         self.b_reporte.setVisible(botones and bool(self.ultimo and self.ultimo.archivo(".html")))
         self.b_georef.setVisible(botones and estado == "ubicado")
+        self.b_barrido.setVisible(botones and estado == "ubicado" and self.iface is not None)
         self.nota.hide()
         self.afinar_estado.hide()
         if botones and self.ultimo is not None:
@@ -623,6 +632,76 @@ class PanelUbicar(QWidget):
             + f"Ahí: 1) Abrir ráster: {original}  2) Cargar puntos de control: {puntos} "
             "(la ruta ya está en el portapapeles).")
         self.nota.show()
+
+
+    # --- Barrido (comparar antes y después) -------------------------------------
+    def alternar_barrido(self, activo: bool) -> None:
+        if not activo:
+            self.cerrar_barrido()
+            return
+        lienzo = self.iface.mapCanvas() if self.iface is not None else None
+        capa = self.capa_resultado
+        try:
+            presente = capa is not None and QgsProject.instance().mapLayer(capa.id()) is not None
+        except RuntimeError:  # la persona ya quitó la capa: el objeto C++ no existe
+            presente = False
+        if lienzo is None or not presente:
+            self._soltar_boton_barrido()
+            self.nota.setText("La imagen ubicada ya no está en el proyecto: no hay nada que comparar.")
+            self.nota.show()
+            return
+        self._quitar_barrido()  # sin soltar el botón que se acaba de pulsar
+        self.barrido = barrido.HerramientaBarrido(lienzo, capa)
+        self.barrido.deactivated.connect(self._barrido_apagado)
+        self._herramienta_previa = lienzo.mapTool()
+        lienzo.setMapTool(self.barrido)
+        self.nota.setText("Arrastra sobre el mapa: de lado a lado o de arriba abajo, la imagen ubicada se "
+                          "destapa y deja ver lo que hay debajo. Pulsa «Comparar» otra vez para terminar.")
+        self.nota.show()
+
+    def cerrar_barrido(self) -> None:
+        self._quitar_barrido()
+        self._soltar_boton_barrido()
+
+    def _quitar_barrido(self) -> None:
+        herramienta, self.barrido = self.barrido, None
+        if herramienta is not None:
+            try:
+                lienzo = herramienta.canvas()
+                if lienzo.mapTool() is herramienta:
+                    lienzo.unsetMapTool(herramienta)
+                    self._devolver_herramienta(lienzo)
+                herramienta.limpiar()
+            except RuntimeError:  # QGIS ya destruyó el lienzo o la herramienta
+                pass
+
+    def _devolver_herramienta(self, lienzo) -> None:
+        """Deja el lienzo con la herramienta que tenía antes del barrido (desplazar, casi siempre)."""
+        previa, self._herramienta_previa = getattr(self, "_herramienta_previa", None), None
+        if previa is None:
+            return
+        try:
+            lienzo.setMapTool(previa)
+        except RuntimeError:  # la herramienta anterior ya no existe
+            pass
+
+    def _barrido_apagado(self) -> None:
+        """La persona eligió otra herramienta del lienzo: el barrido se apaga solo."""
+        if self.barrido is not None:
+            self.barrido.limpiar()
+            self.barrido = None
+        self._herramienta_previa = None  # la persona ya eligió otra herramienta
+        self._soltar_boton_barrido()
+
+    def _soltar_boton_barrido(self) -> None:
+        if self.b_barrido.isChecked():
+            self.b_barrido.blockSignals(True)
+            self.b_barrido.setChecked(False)
+            self.b_barrido.blockSignals(False)
+
+    def _capas_que_se_van(self, ids) -> None:
+        if self.barrido is not None and self.barrido.id_capa in ids:
+            self.cerrar_barrido()
 
 
 class PanelDock(QgsDockWidget):

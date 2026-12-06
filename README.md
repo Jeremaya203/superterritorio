@@ -65,11 +65,11 @@ El servidor escucha solo en `127.0.0.1` y los archivos quedan en una carpeta tem
 
 ![Panel de superterritorio en QGIS tras ubicar la hoja Oakland West](docs/plugin-qgis.png)
 
-Un panel acoplable para QGIS 3.28 a 4.x: eliges una capa ráster o un archivo, pulsas **Ubicar mapa** y la imagen entra al proyecto ya georreferenciada, con una capa opcional de puntos de control (verde: usados; rojo: descartados) y el reporte a un clic. El plugin ejecuta el CLI aparte, en segundo plano, para que sus dependencias no choquen con el Python de QGIS:
+Un panel acoplable para QGIS 3.28 a 4.x: eliges una capa ráster o un archivo, pulsas **Ubicar mapa** y la imagen entra al proyecto ya georreferenciada, con una capa opcional de puntos de control (verde: usados; rojo: descartados) el reporte a un clic y un barrido para comparar el resultado con un mapa base sin instalar otro complemento. El plugin ejecuta el CLI aparte, en segundo plano, para que sus dependencias no choquen con el Python de QGIS:
 
 ```bash
 pipx install git+https://github.com/Jeremaya203/superterritorio   # el CLI, una vez
-python herramientas/empaquetar_plugin.py                         # → dist/superterritorio_qgis-0.1.0.zip
+python herramientas/empaquetar_plugin.py                         # → dist/superterritorio_qgis-<versión>.zip
 ```
 
 En QGIS: *Complementos › Instalar desde ZIP*. El plugin es GPL-2.0-or-later (lo exige el repositorio de complementos de QGIS); el núcleo está bajo AGPL-3.0-or-later. Detalle en [qgis_plugin/superterritorio_qgis/README.md](qgis_plugin/superterritorio_qgis/README.md).

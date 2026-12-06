@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from qgis.core import QgsProject
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
@@ -46,6 +47,11 @@ class SuperterritorioPlugin:
 
     def unload(self) -> None:
         if self.dock is not None:
+            self.dock.panel.cerrar_barrido()
+            try:
+                QgsProject.instance().layersWillBeRemoved.disconnect(self.dock.panel._capas_que_se_van)
+            except (TypeError, RuntimeError):
+                pass
             tarea = self.dock.panel.tarea
             if tarea is not None:
                 tarea.al_terminar = None  # el panel desaparece: que la tarea no lo toque al terminar

@@ -75,6 +75,106 @@ def esperar(panel, limite: float = 600) -> None:
     QgsApplication.processEvents()
 
 
+def esperar_que(condicion, limite: float = 60) -> None:
+    t0 = time.monotonic()
+    while not condicion():
+        QgsApplication.processEvents()
+        time.sleep(0.02)
+        if time.monotonic() - t0 > limite:
+            raise TimeoutError("La condición no se cumplió a tiempo")
+
+
+def fraccion_de_color(imagen, x0: int, x1: int, y0: int, y1: int, color) -> float:
+    """Qué parte de los píxeles del rectángulo tiene exactamente ese color."""
+    total = iguales = 0
+    for x in range(x0, x1, 3):
+        for y in range(y0, y1, 3):
+            total += 1
+            iguales += imagen.pixelColor(x, y).rgb() == color.rgb()
+    return iguales / max(total, 1)
+
+
+def probar_barrido(iface, panel) -> None:
+    """El barrido destapa lo de abajo solo de un lado de la línea, y al apagarlo no deja rastro."""
+    from qgis.gui import QgsMapMouseEvent, QgsMapToolPan
+    from qgis.PyQt.QtCore import QEvent, QPoint, Qt
+    from qgis.PyQt.QtGui import QColor
+    from superterritorio_qgis import barrido as b
+    from superterritorio_qgis import capas
+
+    comprobar(b.orientacion_del_arrastre(2, 1) is None and b.orientacion_del_arrastre(30, 5) == b.VERTICAL
+              and b.orientacion_del_arrastre(3, -20) == b.HORIZONTAL, "decide la dirección del arrastre")
+    comprobar(b.zona_sin_capa(b.VERTICAL, 300, 800, 600) == (300, 0, 500, 600)
+              and b.zona_sin_capa(b.HORIZONTAL, 900, 800, 600) == (0, 600, 800, 0)
+              and b.zona_sin_capa(b.VERTICAL, -5, 800, 600) == (0, 0, 800, 600), "recorta la zona destapada")
+    comprobar(panel.b_barrido.isVisibleTo(panel), "ofrece «Comparar» junto al resultado")
+
+    lienzo = iface.lienzo
+    fondo = QColor("#ff00ff")  # «lo de abajo»: un color que no aparece en el mapa
+    lienzo.setCanvasColor(fondo)
+    iface.ventana.resize(1000, 700)
+    iface.ventana.show()
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 1.0:  # que el lienzo tome su tamaño final antes de dibujar
+        QgsApplication.processEvents()
+        time.sleep(0.02)
+    # En QGIS el árbol de capas le pasa las capas al lienzo; este iface mínimo no lo hace.
+    lienzo.setDestinationCrs(panel.capa_resultado.crs())
+    lienzo.setLayers([c for c in (panel.capa_puntos, panel.capa_resultado) if c is not None])
+    listo = []
+    lienzo.mapCanvasRefreshed.connect(lambda: listo.append(1))
+    capas.acercar(lienzo, panel.capa_resultado)  # acerca y redibuja
+    esperar_que(lambda: listo)
+    lienzo.waitWhileRendering()
+    QgsApplication.processEvents()
+    an, al = lienzo.width(), lienzo.height()
+    izq = (int(an * 0.30), int(an * 0.45))
+    der = (int(an * 0.55), int(an * 0.70))
+    filas = (int(al * 0.40), int(al * 0.60))
+    antes = lienzo.grab().toImage()
+    if os.environ.get("ST_CAPTURAS"):
+        antes.save(os.path.join(os.environ["ST_CAPTURAS"], "barrido-antes.png"))
+    comprobar(fraccion_de_color(antes, *der, *filas, fondo) < 0.05, "sin barrido, la imagen tapa el centro")
+    items_antes = len(lienzo.scene().items())
+
+    panel.b_barrido.setChecked(True)
+    h = panel.barrido
+    comprobar(h is not None and lienzo.mapTool() is h, "«Comparar» activa la herramienta de barrido")
+    esperar_que(lambda: h.cortina is not None and h.cortina.imagen is not None)
+
+    def evento(tipo, x):
+        return QgsMapMouseEvent(lienzo, tipo, QPoint(int(x), al // 2), Qt.MouseButton.LeftButton)
+
+    h.canvasPressEvent(evento(QEvent.Type.MouseButtonPress, an * 0.8))
+    for x in (an * 0.78, an * 0.7, an * 0.6, an * 0.5):
+        h.canvasMoveEvent(evento(QEvent.Type.MouseMove, x))
+    h.canvasReleaseEvent(evento(QEvent.Type.MouseButtonRelease, an * 0.5))
+    comprobar(h.cortina.orientacion == b.VERTICAL and abs(h.cortina.posicion - an * 0.5) <= 1,
+              f"arrastre horizontal: línea vertical en x={h.cortina.posicion:.0f} de {an}")
+    QgsApplication.processEvents()
+    durante = lienzo.grab().toImage()
+    if os.environ.get("ST_CAPTURAS"):
+        durante.save(os.path.join(os.environ["ST_CAPTURAS"], "barrido-durante.png"))
+    fi = fraccion_de_color(durante, *izq, *filas, fondo)
+    fd = fraccion_de_color(durante, *der, *filas, fondo)
+    comprobar(fi < 0.05 and fd > 0.95, f"a la izquierda la imagen ({fi:.0%} fondo), a la derecha lo de abajo ({fd:.0%})")
+
+    panel.b_barrido.setChecked(False)
+    QgsApplication.processEvents()
+    despues = lienzo.grab().toImage()
+    comprobar(panel.barrido is None and lienzo.mapTool() is not h, "al soltar «Comparar» se apaga")
+    comprobar(len(lienzo.scene().items()) == items_antes, "no deja nada pintado en el lienzo")
+    comprobar(fraccion_de_color(despues, *der, *filas, fondo) < 0.05, "la imagen vuelve a verse completa")
+
+    panel.b_barrido.setChecked(True)
+    otra = QgsMapToolPan(lienzo)
+    lienzo.setMapTool(otra)
+    comprobar(panel.barrido is None and not panel.b_barrido.isChecked()
+              and len(lienzo.scene().items()) == items_antes, "elegir otra herramienta lo apaga solo")
+    lienzo.unsetMapTool(otra)
+    iface.ventana.hide()
+
+
 def comprobar(cond: bool, mensaje: str) -> None:
     print(("  ok  " if cond else "  FALLA ") + mensaje)
     if not cond:
@@ -95,6 +195,7 @@ def main() -> int:
     salida = Path(tempfile.mkdtemp(prefix="st-qgis-salida-"))
 
     import superterritorio_qgis
+    from superterritorio_qgis import capas
     iface = IfaceMinimo()
     plugin = superterritorio_qgis.classFactory(iface)
     plugin.initGui()
@@ -151,6 +252,9 @@ def main() -> int:
     comprobar(panel.b_reporte.isVisibleTo(panel) and Path(res.archivo(".html")).exists(), "hay reporte HTML")
     panel.abrir_georreferenciador()
     comprobar(res.archivo(".points") in panel.nota.text(), "indica la ruta del .points para el Georreferenciador")
+
+    print("2b. Comparar antes y después (barrido)")
+    probar_barrido(iface, panel)
 
     if a.captura:
         panel.nota.hide()

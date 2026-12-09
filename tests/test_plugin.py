@@ -260,3 +260,60 @@ def test_el_plugin_importa_con_qgis():
     from superterritorio_qgis import capas, panel, plugin, tarea  # noqa: F401
 
     assert callable(plugin.SuperterritorioPlugin)
+
+
+# --- Instalación automática ------------------------------------------------------
+
+def test_entorno_y_sus_rutas(tmp_path):
+    e = nucleo.carpeta_entorno(tmp_path)
+    assert e == tmp_path / "superterritorio" / "entorno"
+    assert nucleo.ejecutable_del_entorno(e, "posix") == e / "bin" / "superterritorio"
+    assert nucleo.ejecutable_del_entorno(e, "nt") == e / "Scripts" / "superterritorio.exe"
+    assert nucleo.python_del_entorno(e, "nt") == e / "Scripts" / "python.exe"
+
+
+def test_localizar_prefiere_el_entorno_propio_al_path(tmp_path):
+    entorno = tmp_path / "entorno"
+    propio = _ejecutable(entorno / "bin" / "superterritorio")
+    otro = _ejecutable(tmp_path / "otro" / "superterritorio")
+    r = nucleo.localizar_ejecutable(None, path=str(otro.parent), home=tmp_path, sistema="posix", entorno=entorno)
+    assert r == str(propio)
+
+
+def test_python_de_qgis_cuando_sys_executable_no_es_python(tmp_path):
+    # Windows (OSGeo4W): sys.executable es qgis-bin.exe y Python está en apps/Python312
+    prefijo = tmp_path / "apps" / "Python312"
+    (prefijo).mkdir(parents=True)
+    (prefijo / "python.exe").write_text("")
+    qgis = tmp_path / "bin" / "qgis-bin.exe"
+    assert nucleo.python_de_qgis(str(qgis), str(prefijo), sistema="nt") == str(prefijo / "python.exe")
+    # macOS: QGIS.app/Contents/MacOS/QGIS, con Python en Contents/MacOS/bin/python3
+    macos = tmp_path / "QGIS.app" / "Contents" / "MacOS"
+    py = _ejecutable(macos / "bin" / "python3")
+    assert nucleo.python_de_qgis(str(macos / "QGIS"), str(tmp_path / "nada"), sistema="posix") == str(py)
+    # Linux: sys.executable ya es python3
+    lin = _ejecutable(tmp_path / "usr" / "bin" / "python3")
+    assert nucleo.python_de_qgis(str(lin), "/usr", sistema="posix") == str(lin)
+    assert nucleo.python_de_qgis(str(tmp_path / "x"), str(tmp_path / "y"), sistema="posix") is None
+
+
+def test_pasos_de_instalacion_sin_shell(tmp_path):
+    pasos = nucleo.pasos_instalacion("/usr/bin/python3", tmp_path / "e", "paquete.tar.gz", sistema="posix")
+    comandos = [c for _, c in pasos]
+    assert comandos[0] == ["/usr/bin/python3", "-m", "venv", "--clear", str(tmp_path / "e")]
+    assert comandos[2][-2:] == ["install", "paquete.tar.gz"]
+    assert comandos[-1] == [str(tmp_path / "e" / "bin" / "superterritorio"), "--version"]
+    assert all(isinstance(c, list) and all(isinstance(a, str) for a in c) for c in comandos)
+    assert nucleo.PAQUETE.endswith(f"/archive/refs/tags/v{nucleo.VERSION_CLI}.tar.gz")
+
+
+def test_version_del_cli_y_del_plugin_coinciden():
+    import superterritorio
+    assert nucleo.VERSION_CLI == superterritorio.__version__
+
+
+def test_diagnostico_de_instalacion():
+    assert "python3-venv" in nucleo.diagnostico_instalacion("ensurepip is not available", 0)
+    assert "versión de Python" in nucleo.diagnostico_instalacion("No matching distribution found for onnxruntime", 2)
+    assert "proxy" in nucleo.diagnostico_instalacion("Connection timed out", 2)
+    assert nucleo.version_de_salida("superterritorio 0.3.3\n") == "0.3.3"

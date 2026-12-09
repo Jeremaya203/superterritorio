@@ -18,6 +18,10 @@ NOMBRE = "superterritorio"
 COMANDO_INSTALAR = "pipx install git+https://github.com/Jeremaya203/superterritorio"
 REPOSITORIO = "https://github.com/Jeremaya203/superterritorio"
 DESCARGAS = REPOSITORIO + "/releases/latest"
+# Versión de la herramienta que instala el botón «Instalar»: el código fuente de esa
+# etiqueta en GitHub (pip lo compila en un entorno aparte; no se descarga ningún ejecutable).
+VERSION_CLI = "0.3.3"
+PAQUETE = f"{REPOSITORIO}/archive/refs/tags/v{VERSION_CLI}.tar.gz"
 
 EXT_IMAGEN = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".gif"}
 EXT_ADMITIDAS = EXT_IMAGEN | {".pdf"}
@@ -48,10 +52,18 @@ def es_ejecutable(ruta: str | os.PathLike | None) -> bool:
 
 def localizar_ejecutable(ajuste: str | None = None, path: str | None = None,
                          home: str | os.PathLike | None = None,
-                         sistema: str | None = None) -> str | None:
-    """Ruta del CLI: ajuste guardado → PATH → ~/.local/bin (pipx). None si no está."""
+                         sistema: str | None = None,
+                         entorno: str | os.PathLike | None = None) -> str | None:
+    """Ruta del CLI: ajuste guardado → entorno del plugin → PATH → ~/.local/bin (pipx).
+
+    None si no está.
+    """
     if es_ejecutable(ajuste):
         return str(Path(ajuste).expanduser())
+    if entorno is not None:
+        propio = ejecutable_del_entorno(entorno, sistema)
+        if es_ejecutable(propio):
+            return str(propio)
     nombres = _nombres(sistema)
     for n in nombres:
         encontrado = shutil.which(n, path=path if path is not None else os.environ.get("PATH", ""))
@@ -73,6 +85,100 @@ def entorno_limpio(entorno: dict[str, str] | None = None) -> dict[str, str]:
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
     return env
+
+
+# --- Instalación automática ---------------------------------------------------
+#
+# El botón «Instalar» crea un entorno virtual de Python dentro del perfil de QGIS e
+# instala ahí la herramienta con pip, desde el código fuente publicado en GitHub.
+# Así no se descarga ni se ejecuta ningún binario ajeno a Python, y las dependencias
+# (OCR, ONNX Runtime) quedan aisladas del Python de QGIS.
+
+def carpeta_entorno(perfil: str | os.PathLike) -> Path:
+    """Dónde vive el entorno: <perfil de QGIS>/superterritorio/entorno."""
+    return Path(perfil) / NOMBRE / "entorno"
+
+
+def _bin_entorno(entorno: str | os.PathLike, sistema: str | None = None) -> Path:
+    return Path(entorno) / ("Scripts" if (sistema or os.name) == "nt" else "bin")
+
+
+def ejecutable_del_entorno(entorno: str | os.PathLike, sistema: str | None = None) -> Path:
+    return _bin_entorno(entorno, sistema) / _nombres(sistema)[0]
+
+
+def python_del_entorno(entorno: str | os.PathLike, sistema: str | None = None) -> Path:
+    nt = (sistema or os.name) == "nt"
+    return _bin_entorno(entorno, sistema) / ("python.exe" if nt else "python")
+
+
+def candidatos_python(ejecutable: str, prefijo: str, base: str | None = None,
+                      sistema: str | None = None) -> list[Path]:
+    """Dónde puede estar el intérprete de Python que trae QGIS, en orden.
+
+    Dentro de QGIS `sys.executable` no siempre es Python: en Windows suele ser
+    qgis-bin.exe y en macOS el binario de QGIS.app. Se prueba entonces junto al
+    prefijo de Python (OSGeo4W: apps/Python3xx/python.exe; macOS: …/bin/python3).
+    """
+    nt = (sistema or os.name) == "nt"
+    exe = Path(ejecutable) if ejecutable else None
+    c: list[Path] = []
+    if exe and exe.name.lower().startswith("python"):
+        c.append(exe)
+    for pre in dict.fromkeys(p for p in (prefijo, base) if p):
+        pre = Path(pre)
+        if nt:
+            c += [pre / "python.exe", pre / "python3.exe"]
+        else:
+            c += [pre / "bin" / "python3", pre / "bin" / "python"]
+    if exe:
+        c += [exe.parent / "bin" / "python3", exe.parent / "python3"]  # QGIS.app/Contents/MacOS
+    return list(dict.fromkeys(c))
+
+
+def python_de_qgis(ejecutable: str, prefijo: str, base: str | None = None,
+                   sistema: str | None = None) -> str | None:
+    for c in candidatos_python(ejecutable, prefijo, base, sistema):
+        if c.is_file() and ((sistema or os.name) == "nt" or os.access(c, os.X_OK)):
+            return str(c)
+    return None
+
+
+def pasos_instalacion(python: str, entorno: str | os.PathLike, paquete: str = PAQUETE,
+                      sistema: str | None = None) -> list[tuple[str, list[str]]]:
+    """(etiqueta, comando) de cada paso; todos son listas de argumentos, sin shell."""
+    py = str(python_del_entorno(entorno, sistema))
+    pip = [py, "-m", "pip", "--disable-pip-version-check", "--no-input"]
+    return [
+        ("Creando el entorno de Python", [python, "-m", "venv", "--clear", str(entorno)]),
+        ("Actualizando pip", pip + ["install", "--upgrade", "pip"]),
+        ("Descargando e instalando superterritorio y sus dependencias (unos minutos)",
+         pip + ["install", paquete]),
+        ("Comprobando la instalación", [str(ejecutable_del_entorno(entorno, sistema)), "--version"]),
+    ]
+
+
+def diagnostico_instalacion(salida: str, paso: int) -> str:
+    """Una frase útil a partir de lo que imprimió el paso que falló."""
+    t = (salida or "").lower()
+    if paso == 0 and ("ensurepip" in t or "python3-venv" in t or "no module named venv" in t):
+        return ("Al Python de QGIS le falta el módulo para crear entornos. En Debian o Ubuntu: "
+                "sudo apt install python3-venv, y vuelve a intentar.")
+    if "no matching distribution" in t or "requires a different python" in t:
+        return ("Alguna dependencia no está disponible para la versión de Python de tu QGIS. "
+                "Usa el ejecutable descargable (abajo).")
+    if "404" in t and "not found" in t:
+        return ("La versión de la herramienta que pide este complemento no está publicada en GitHub. "
+                "Avísanos en el tracker del complemento.")
+    if any(x in t for x in ("connection", "proxy", "timed out", "temporary failure", "ssl")):
+        return ("No se pudo descargar: revisa la conexión a internet o el proxy. "
+                "Si usas proxy, configúralo en la variable HTTPS_PROXY.")
+    return "La instalación no terminó. El detalle quedó en el registro."
+
+
+def version_de_salida(salida: str) -> str | None:
+    m = re.search(r"(\d+\.\d+\.\d+)", salida or "")
+    return m.group(1) if m else None
 
 
 # --- Comando ----------------------------------------------------------------
@@ -252,7 +358,8 @@ def desde_dict(d: dict, codigo: int | None = None) -> Resultado:
         error_medio_m=d.get("error_medio_m"),
         error_px=None if d.get("error_px") is None else float(d["error_px"]),
         escala=None if d.get("escala") is None else int(d["escala"]),
-        aptitud=d.get("aptitud"), aptitud_texto=str(d.get("aptitud_texto") or ""), motivos=[str(m) for m in d.get("motivos") or []],
+        aptitud=d.get("aptitud"), aptitud_texto=str(d.get("aptitud_texto") or ""),
+        motivos=[str(m) for m in d.get("motivos") or []],
         puntos=puntos, archivos=[str(a) for a in d.get("archivos") or []], entrada=d.get("entrada"),
         ancho=int(d.get("ancho") or 0), alto=int(d.get("alto") or 0),
         segundos=float(d.get("segundos") or 0.0), codigo=codigo,
@@ -265,7 +372,7 @@ def interpretar_salida(stdout: str, codigo: int | None, stderr: str = "") -> Res
     d = _ultimo_json(stdout or "")
     if d is not None:
         return desde_dict(d, codigo)
-    cola = [l for l in (stderr or "").strip().splitlines() if l.strip()][-6:]
+    cola = [ln for ln in (stderr or "").strip().splitlines() if ln.strip()][-6:]
     if codigo is not None and "--json" in (stderr or "") and "unrecognized" in (stderr or ""):
         motivo = ("Tu versión de superterritorio no entiende --json. Actualízala con: "
                   "pipx upgrade superterritorio")

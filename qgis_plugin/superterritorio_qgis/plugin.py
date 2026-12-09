@@ -52,10 +52,10 @@ class SuperterritorioPlugin:
                 QgsProject.instance().layersWillBeRemoved.disconnect(self.dock.panel._capas_que_se_van)
             except (TypeError, RuntimeError):
                 pass
-            tarea = self.dock.panel.tarea
-            if tarea is not None:
-                tarea.al_terminar = None  # el panel desaparece: que la tarea no lo toque al terminar
-                tarea.cancel()
+            for tarea in (self.dock.panel.tarea, self.dock.panel.instalacion):
+                if tarea is not None:
+                    tarea.al_terminar = None  # el panel desaparece: que la tarea no lo toque al terminar
+                    tarea.cancel()
             self.iface.removeDockWidget(self.dock)
             self.dock.deleteLater()
             self.dock = None

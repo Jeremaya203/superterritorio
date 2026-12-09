@@ -51,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
         prog="superterritorio",
         description="Pega un mapa, te lo devuelvo en su lugar: georreferencia automáticamente la imagen de un mapa.",
     )
+    from . import __version__
+
+    ap.add_argument("--version", action="version", version=f"superterritorio {__version__}")
     sub = ap.add_subparsers(dest="orden", required=True)
     u = sub.add_parser("ubicar", help="georreferenciar una imagen o una página de PDF")
     u.add_argument("mapa", type=Path, help="PNG, JPEG, TIFF o PDF")

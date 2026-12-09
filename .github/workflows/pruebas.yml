@@ -18,3 +18,27 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
       - run: pytest -q
+
+  # Los mismos pasos que el botón «Instalar» del plugin de QGIS, en los tres sistemas:
+  # entorno propio + pip desde el código fuente, y luego la prueba de humo con lo instalado.
+  instalador:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Instalar como lo hace el plugin
+        shell: bash
+        run: |
+          python herramientas/probar_instalacion.py . "$RUNNER_TEMP/entorno" | tee instalacion.txt
+          echo "EXE=$(tail -n 1 instalacion.txt)" >> "$GITHUB_ENV"
+      - name: Prueba de humo con lo instalado
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then PY="$RUNNER_TEMP/entorno/Scripts/python.exe"; else PY="$RUNNER_TEMP/entorno/bin/python"; fi
+          "$PY" empaquetado/humo.py "$EXE"

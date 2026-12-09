@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from qgis.PyQt.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QRadioButton,
@@ -34,7 +36,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from . import barrido, capas, nucleo
-from .tarea import TareaUbicar
+from .tarea import TareaInstalar, TareaUbicar
 
 CARPETA = Path(__file__).resolve().parent
 ICONO = str(CARPETA / "icon.svg")
@@ -79,6 +81,8 @@ class PanelUbicar(QWidget):
         self.iface = iface
         self.ajustes = QgsSettings()
         self.tarea: TareaUbicar | None = None
+        self.instalacion: TareaInstalar | None = None
+        self.entorno = nucleo.carpeta_entorno(QgsApplication.qgisSettingsDirPath())
         self.ejecutable: str | None = None
         self.ultimo: nucleo.Resultado | None = None
         self.ultima_imagen: Path | None = None
@@ -129,11 +133,38 @@ class PanelUbicar(QWidget):
         # Aviso de instalación (solo si no se encuentra el CLI)
         self.aviso = QFrame(objectName="aviso")
         va = QVBoxLayout(self.aviso)
-        t = QLabel("<b>Falta la herramienta superterritorio.</b> El plugin la ejecuta aparte para que "
-                   "sus dependencias (OCR, ONNX Runtime) no choquen con el Python de QGIS. "
-                   "Instálala una vez en una terminal:")
+        t = QLabel("<b>Falta instalar la herramienta superterritorio.</b> Es la que lee el mapa; "
+                   "corre aparte para que sus dependencias (OCR, ONNX Runtime) no choquen con "
+                   "el Python de QGIS. Se instala una sola vez:")
         t.setWordWrap(True)
         va.addWidget(t)
+        self.boton_instalar = QPushButton("Instalar la herramienta", objectName="ubicar")
+        self.boton_instalar.clicked.connect(lambda: self.instalar())
+        va.addWidget(self.boton_instalar)
+        nota = QLabel("Descarga unos 150 MB de paquetes de Python (de GitHub y PyPI) y ocupa unos 500 MB "
+                      "en una carpeta de tu perfil de QGIS. Tarda unos minutos y no pide permisos "
+                      "de administrador.")
+        nota.setWordWrap(True)
+        nota.setStyleSheet("color: palette(mid);")
+        va.addWidget(nota)
+        self.estado_instalacion = QLabel()
+        self.estado_instalacion.setWordWrap(True)
+        self.estado_instalacion.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        self.estado_instalacion.setOpenExternalLinks(False)
+        self.estado_instalacion.linkActivated.connect(lambda u: QDesktopServices.openUrl(QUrl(u)))
+        self.estado_instalacion.hide()
+        va.addWidget(self.estado_instalacion)
+        self.barra_instalacion = QProgressBar()
+        self.barra_instalacion.setTextVisible(False)
+        self.barra_instalacion.setRange(0, 0)
+        self.barra_instalacion.hide()
+        va.addWidget(self.barra_instalacion)
+
+        self.otras = QgsCollapsibleGroupBox("Otras formas de instalarla")
+        vo = QVBoxLayout(self.otras)
+        t1 = QLabel("Con pipx, en una terminal:")
+        t1.setWordWrap(True)
+        vo.addWidget(t1)
         fila = QHBoxLayout()
         self.cmd_instalar = QLineEdit(nucleo.COMANDO_INSTALAR)
         self.cmd_instalar.setReadOnly(True)
@@ -141,21 +172,23 @@ class PanelUbicar(QWidget):
         copiar.clicked.connect(lambda: QApplication.clipboard().setText(nucleo.COMANDO_INSTALAR))
         fila.addWidget(self.cmd_instalar, 1)
         fila.addWidget(copiar)
-        va.addLayout(fila)
-        t3 = QLabel(f"O, sin instalar Python, descarga el ejecutable de Windows o Linux de "
+        vo.addLayout(fila)
+        t3 = QLabel(f"O descarga el ejecutable de Windows, macOS o Linux de "
                     f"<a href='{nucleo.DESCARGAS}'>la última versión</a> e indícalo abajo.")
         t3.setWordWrap(True)
         t3.setOpenExternalLinks(True)
-        va.addWidget(t3)
+        vo.addWidget(t3)
         t2 = QLabel("¿Ya la tienes en otro lugar? Indica el ejecutable:")
         t2.setWordWrap(True)
-        va.addWidget(t2)
+        vo.addWidget(t2)
         self.sel_ejecutable_aviso = QgsFileWidget()
         self.sel_ejecutable_aviso.fileChanged.connect(self._ejecutable_elegido)
-        va.addWidget(self.sel_ejecutable_aviso)
+        vo.addWidget(self.sel_ejecutable_aviso)
         reintentar = QPushButton("Volver a buscar")
         reintentar.clicked.connect(self.buscar_ejecutable)
-        va.addWidget(reintentar, 0, Qt.AlignmentFlag.AlignRight)
+        vo.addWidget(reintentar, 0, Qt.AlignmentFlag.AlignRight)
+        self.otras.setCollapsed(True)
+        va.addWidget(self.otras)
         v.addWidget(self.aviso)
 
         # Fuente
@@ -214,6 +247,10 @@ class PanelUbicar(QWidget):
         self.sel_ejecutable = QgsFileWidget()
         self.sel_ejecutable.fileChanged.connect(self._ejecutable_elegido)
         f.addRow("Ejecutable", self.sel_ejecutable)
+        reinstalar = QPushButton("Reinstalar la herramienta")
+        reinstalar.setToolTip("Vuelve a crear el entorno con la versión que acompaña a este complemento")
+        reinstalar.clicked.connect(lambda: self.instalar())
+        f.addRow(reinstalar)
         self.opciones.setCollapsed(True)
         v.addWidget(self.opciones)
 
@@ -252,7 +289,8 @@ class PanelUbicar(QWidget):
         self.b_georef.clicked.connect(self.abrir_georreferenciador)
         self.b_barrido = QPushButton("Comparar")
         self.b_barrido.setCheckable(True)
-        self.b_barrido.setToolTip("Barrido: arrastra sobre el mapa para destapar lo que hay debajo de la imagen ubicada")
+        self.b_barrido.setToolTip(
+            "Barrido: arrastra sobre el mapa para destapar lo que hay debajo de la imagen ubicada")
         self.b_barrido.toggled.connect(self.alternar_barrido)
         fb.addWidget(self.b_reporte)
         fb.addWidget(self.b_barrido)
@@ -424,9 +462,9 @@ class PanelUbicar(QWidget):
     # --- Ejecutable -------------------------------------------------------------
     def buscar_ejecutable(self) -> str | None:
         guardado = self.ajustes.value(CLAVE + "ejecutable", "", type=str)
-        self.ejecutable = nucleo.localizar_ejecutable(guardado or None)
-        self.aviso.setVisible(self.ejecutable is None)
-        self.boton.setEnabled(self.ejecutable is not None and self.tarea is None)
+        self.ejecutable = nucleo.localizar_ejecutable(guardado or None, entorno=self.entorno)
+        self.aviso.setVisible(self.ejecutable is None or self.instalacion is not None)
+        self.boton.setEnabled(self.ejecutable is not None and self.tarea is None and self.instalacion is None)
         if self.ejecutable:
             self.sel_ejecutable.blockSignals(True)
             self.sel_ejecutable.setFilePath(self.ejecutable)
@@ -444,6 +482,71 @@ class PanelUbicar(QWidget):
             self._mostrar_error([f"{ruta} no es un ejecutable."])
 
     # --- Flujo ------------------------------------------------------------------
+    # --- Instalación automática ---------------------------------------------------
+    def instalar(self, confirmar: bool = True) -> TareaInstalar | None:
+        """Crea el entorno propio e instala la herramienta con pip, en segundo plano."""
+        if self.instalacion is not None or self.tarea is not None:
+            return None
+        python = nucleo.python_de_qgis(sys.executable, sys.prefix, sys.base_prefix)
+        if python is None:
+            self.aviso.show()
+            return self._fin_instalacion_error(
+                "No encontré el Python de QGIS para crear el entorno. Usa una de las otras formas.")
+        if confirmar:
+            r = QMessageBox.question(
+                self, "Instalar superterritorio",
+                f"Se creará un entorno de Python en\n{self.entorno}\n\ny se instalará ahí "
+                f"superterritorio {nucleo.VERSION_CLI} con pip, desde {nucleo.REPOSITORIO} "
+                "y PyPI (descarga unos 150 MB; ocupa unos 500 MB). ¿Continuar?")
+            if r != QMessageBox.StandardButton.Yes:
+                return None
+        self.entorno.parent.mkdir(parents=True, exist_ok=True)
+        registro = self.entorno.parent / "instalacion.log"
+        tarea = TareaInstalar(nucleo.pasos_instalacion(python, self.entorno), str(registro),
+                              self._instalacion_terminada)
+        tarea.progressChanged.connect(lambda _: self._etapa_instalacion())
+        self.instalacion = tarea
+        self.aviso.show()
+        self.boton_instalar.setEnabled(False)
+        self.boton.setEnabled(False)
+        self.barra_instalacion.show()
+        self.estado_instalacion.setText("Preparando la instalación…")
+        self.estado_instalacion.show()
+        QgsApplication.taskManager().addTask(tarea)
+        return tarea
+
+    def _etapa_instalacion(self) -> None:
+        if self.instalacion is not None and self.instalacion.etapa:
+            self.estado_instalacion.setText(self.instalacion.etapa + "…")
+
+    def _instalacion_terminada(self, tarea: TareaInstalar, ok: bool) -> None:
+        self.instalacion = None
+        self.barra_instalacion.hide()
+        self.boton_instalar.setEnabled(True)
+        if ok and tarea.ejecutable:
+            self.ajustes.remove(CLAVE + "ejecutable")  # que mande el entorno recién creado
+            self.buscar_ejecutable()
+            self.estado_instalacion.setText(
+                f"Listo: superterritorio {tarea.version or ''} instalado. Ya puedes ubicar mapas.")
+            if self.iface is not None:
+                self.iface.messageBar().pushMessage(
+                    "superterritorio", "La herramienta quedó instalada.", Qgis.MessageLevel.Success, 6)
+            return
+        if tarea.isCanceled():
+            self._fin_instalacion_error("Instalación cancelada.")
+        else:
+            self._fin_instalacion_error(tarea.error or "La instalación no terminó.",
+                                        Path(tarea.registro))
+        self.buscar_ejecutable()
+
+    def _fin_instalacion_error(self, texto: str, registro: Path | None = None) -> None:
+        enlace = (f" <a href='{QUrl.fromLocalFile(str(registro)).toString()}'>Ver el registro</a>."
+                  if registro is not None else "")
+        self.estado_instalacion.setText(f"<span style='color:#dc2626'>{html.escape(texto)}</span>{enlace}")
+        self.estado_instalacion.show()
+        self.otras.setCollapsed(False)
+        return None
+
     def mapa_elegido(self) -> Path | None:
         if self.op_capa.isChecked():
             capa = self.combo_capa.currentLayer()
@@ -632,7 +735,6 @@ class PanelUbicar(QWidget):
             + f"Ahí: 1) Abrir ráster: {original}  2) Cargar puntos de control: {puntos} "
             "(la ruta ya está en el portapapeles).")
         self.nota.show()
-
 
     # --- Barrido (comparar antes y después) -------------------------------------
     def alternar_barrido(self, activo: bool) -> None:

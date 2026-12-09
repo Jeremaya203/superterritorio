@@ -4,17 +4,21 @@ Panel acoplable que georreferencia automáticamente la imagen de un mapa (escane
 
 ## Instalación
 
-1. Instala la herramienta de línea de comandos (una vez):
+1. En QGIS: *Complementos › Administrar e instalar complementos*, busca «superterritorio» e instálalo (o *Instalar desde ZIP* con `superterritorio_qgis-<versión>.zip`, que se genera con `python herramientas/empaquetar_plugin.py`).
+
+2. La primera vez, el panel ofrece **Instalar la herramienta**. Ese botón crea un entorno virtual de Python en tu perfil de QGIS (`<perfil>/superterritorio/entorno`) e instala ahí, con pip, la herramienta de línea de comandos desde su código fuente en GitHub (la etiqueta de la versión que acompaña al plugin) y sus dependencias desde PyPI. Descarga unos 150 MB, ocupa unos 500 MB y no pide permisos de administrador; no se descarga ningún ejecutable. Lo que imprime queda en `<perfil>/superterritorio/instalacion.log`.
+
+   El plugin ejecuta la herramienta aparte, como subproceso, para que sus dependencias (OCR, ONNX Runtime) no choquen con el Python de QGIS. La busca en este orden: la ruta que indiques en el panel, el entorno propio, el `PATH` y `~/.local/bin` (donde la deja pipx).
+
+   **Otras formas** (en el panel, «Otras formas de instalarla»):
 
    ```bash
    pipx install git+https://github.com/Jeremaya203/superterritorio
    ```
 
-   O, sin instalar Python, descarga el ejecutable de Windows o Linux de [la última versión](https://github.com/Jeremaya203/superterritorio/releases/latest) e indícalo en el panel.
+   o el ejecutable de Windows, macOS (Apple Silicon o Intel) o Linux de [la última versión](https://github.com/Jeremaya203/superterritorio/releases/latest), indicado en el panel.
 
-   El plugin la ejecuta aparte, como subproceso, para que sus dependencias (OCR, ONNX Runtime) no choquen con el Python de QGIS. La busca en este orden: la ruta que indiques en el panel, el `PATH` y `~/.local/bin` (donde la deja pipx).
-
-2. En QGIS: *Complementos › Administrar e instalar complementos › Instalar desde ZIP* y elige `superterritorio_qgis-<versión>.zip` (se genera con `python herramientas/empaquetar_plugin.py`).
+   En Debian o Ubuntu, si el botón avisa que falta el módulo para crear entornos: `sudo apt install python3-venv`.
 
 ## Uso
 

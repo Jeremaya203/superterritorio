@@ -1,6 +1,6 @@
 name: ejecutables
 
-# Compila los ejecutables de Windows y Linux, los prueba y, si se empujó una etiqueta
+# Compila los ejecutables de Windows, macOS (Apple Silicon e Intel) y Linux, los prueba y, si se empujó una etiqueta
 # v*, los adjunta a la versión (release) de GitHub. Linux se compila en Ubuntu 22.04
 # para que corra también en distribuciones con una glibc más vieja.
 on:
@@ -22,6 +22,12 @@ jobs:
             ext: .exe
           - os: ubuntu-22.04
             nombre: linux-x64
+            ext: ""
+          - os: macos-latest
+            nombre: macos-arm64
+            ext: ""
+          - os: macos-15-intel
+            nombre: macos-x64
             ext: ""
     runs-on: ${{ matrix.os }}
     steps:

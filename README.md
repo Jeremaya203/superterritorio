@@ -38,7 +38,7 @@ Recibe PNG, JPEG, TIFF, GIF, BMP, WebP y PDF (con `--pagina` y `--dpi` para eleg
 
 ## Instalación
 
-**Sin instalar nada:** descarga el ejecutable de Windows o de Linux en [la última versión](https://github.com/Jeremaya203/superterritorio/releases/latest). Con doble clic se abre la aplicación en tu navegador; todo se procesa en tu computador.
+**Sin instalar nada:** descarga el ejecutable de Windows, macOS o Linux en [la última versión](https://github.com/Jeremaya203/superterritorio/releases/latest). Con doble clic se abre la aplicación en tu navegador; todo se procesa en tu computador.
 
 **Con Python** (3.10 o más reciente):
 
@@ -65,14 +65,9 @@ El servidor escucha solo en `127.0.0.1` y los archivos quedan en una carpeta tem
 
 ![Panel de superterritorio en QGIS tras ubicar la hoja Oakland West](docs/plugin-qgis.png)
 
-Un panel acoplable para QGIS 3.28 a 4.x: eliges una capa ráster o un archivo, pulsas **Ubicar mapa** y la imagen entra al proyecto ya georreferenciada, con una capa opcional de puntos de control (verde: usados; rojo: descartados) el reporte a un clic y un barrido para comparar el resultado con un mapa base sin instalar otro complemento. El plugin ejecuta el CLI aparte, en segundo plano, para que sus dependencias no choquen con el Python de QGIS:
+Un panel acoplable para QGIS 3.28 a 4.x: eliges una capa ráster o un archivo, pulsas **Ubicar mapa** y la imagen entra al proyecto ya georreferenciada, con una capa opcional de puntos de control (verde: usados; rojo: descartados) el reporte a un clic y un barrido para comparar el resultado con un mapa base sin instalar otro complemento. El plugin ejecuta el CLI aparte, en segundo plano, para que sus dependencias no choquen con el Python de QGIS; la primera vez, el botón **Instalar la herramienta** lo deja listo en un entorno de Python propio (pip, desde este repositorio; sin descargar ejecutables).
 
-```bash
-pipx install git+https://github.com/Jeremaya203/superterritorio   # el CLI, una vez
-python herramientas/empaquetar_plugin.py                         # → dist/superterritorio_qgis-<versión>.zip
-```
-
-En QGIS: *Complementos › Instalar desde ZIP*. El plugin es GPL-2.0-or-later (lo exige el repositorio de complementos de QGIS); el núcleo está bajo AGPL-3.0-or-later. Detalle en [qgis_plugin/superterritorio_qgis/README.md](qgis_plugin/superterritorio_qgis/README.md).
+En QGIS: *Complementos › Administrar e instalar complementos*, busca «superterritorio». Para generar el ZIP: `python herramientas/empaquetar_plugin.py` (→ `dist/superterritorio_qgis-<versión>.zip`). El plugin es GPL-2.0-or-later (lo exige el repositorio de complementos de QGIS); el núcleo está bajo AGPL-3.0-or-later. Detalle en [qgis_plugin/superterritorio_qgis/README.md](qgis_plugin/superterritorio_qgis/README.md).
 
 ## Qué tan bien funciona
 

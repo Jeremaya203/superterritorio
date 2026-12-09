@@ -1,7 +1,7 @@
-# Receta de PyInstaller: un ejecutable de un solo archivo para Windows o Linux.
+# Receta de PyInstaller: un ejecutable de un solo archivo para Windows, macOS o Linux.
 #   pyinstaller empaquetado/superterritorio.spec
 # Se construye en el sistema de destino (PyInstaller no compila cruzado); el flujo
-# .github/workflows/ejecutables.yml lo hace para los dos.
+# .github/workflows/ejecutables.yml lo hace para cada sistema.
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 datos, binarios, ocultos = [], [], []

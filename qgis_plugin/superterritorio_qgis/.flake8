@@ -1,0 +1,4 @@
+[flake8]
+# Estilo del proyecto: líneas de hasta 120 caracteres (como el resto del repositorio).
+# Project style: lines up to 120 characters.
+max-line-length = 120
